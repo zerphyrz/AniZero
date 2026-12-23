@@ -6,12 +6,14 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSourceFilter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.domain.custominfo.service.ReleaseName
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class MigrateAnimeSearchScreenModel(
     val animeId: Long,
+    updateInfo: Boolean = false,
     initialExtensionFilter: String = "",
     getAnime: GetAnime = Injekt.get(),
 ) : AnimeSearchScreenModel() {
@@ -23,7 +25,8 @@ class MigrateAnimeSearchScreenModel(
             mutableState.update {
                 it.copy(
                     fromSourceId = anime.source,
-                    searchQuery = anime.title,
+                    // Torrents have the names of releases, which aren't found in other sources
+                    searchQuery = if (updateInfo) ReleaseName.parseTitle(anime.title) else anime.title,
                 )
             }
 

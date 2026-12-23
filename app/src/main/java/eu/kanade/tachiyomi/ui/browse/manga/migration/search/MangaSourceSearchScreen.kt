@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.SourceFilterMangaDialog
+import eu.kanade.tachiyomi.ui.browse.manga.updateinfo.UpdateMangaInfoDialog
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
@@ -42,6 +43,7 @@ data class MangaSourceSearchScreen(
     private val oldManga: Manga,
     private val sourceId: Long,
     private val query: String?,
+    private val updateInfo: Boolean = false,
 ) : Screen() {
 
     @Composable
@@ -120,6 +122,16 @@ data class MangaSourceSearchScreen(
                 )
             }
             is BrowseMangaSourceScreenModel.Dialog.Migrate -> {
+                if (updateInfo) {
+                    UpdateMangaInfoDialog(
+                        manga = oldManga,
+                        from = dialog.newManga,
+                        onDismissRequest = onDismissRequest,
+                        onClickTitle = { navigator.push(MangaScreen(dialog.newManga.id, true)) },
+                        onUpdated = { navigator.popUntil { it is MangaScreen } },
+                    )
+                    return
+                }
                 MigrateMangaDialog(
                     oldManga = oldManga,
                     newManga = dialog.newManga,

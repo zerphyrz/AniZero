@@ -5,15 +5,19 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeTracking
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupCustomInfo
 import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
+import eu.kanade.tachiyomi.data.backup.models.BackupFusedEpisode
 import tachiyomi.data.AnimeUpdateStrategyColumnAdapter
 import tachiyomi.data.FetchTypeColumnAdapter
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.custominfo.repository.CustomAnimeInfoRepository
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
 import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
@@ -33,6 +37,8 @@ class AnimeRestorer(
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val getTracks: GetAnimeTracks = Injekt.get(),
     private val insertTrack: InsertAnimeTrack = Injekt.get(),
+    private val customInfoRepository: CustomAnimeInfoRepository = Injekt.get(),
+    private val fusedEpisodeRepository: FusedEpisodeRepository = Injekt.get(),
     fetchInterval: AnimeFetchInterval = Injekt.get(),
 ) {
 
@@ -88,6 +94,8 @@ class AnimeRestorer(
                 backupCategories = backupCategories,
                 history = backupAnime.history,
                 tracks = backupAnime.tracking,
+                customInfo = backupAnime.customInfo,
+                fusedEpisodes = backupAnime.fusedEpisodes,
             )
         }
     }
@@ -165,6 +173,27 @@ class AnimeRestorer(
             initialized = anime.description != null,
             id = insertAnime(anime),
             version = anime.version,
+        )
+    }
+
+    private suspend fun restoreFusedEpisodes(anime: Anime, fusedEpisodes: List<BackupFusedEpisode>) {
+        if (fusedEpisodes.isEmpty()) return
+        val idsByUrl = getEpisodesByAnimeId.await(anime.id).associate { it.url to it.id }
+        val existing = fusedEpisodeRepository.getByAnimeId(anime.id).map { it.episodeId }
+        fusedEpisodeRepository.upsert(
+            fusedEpisodes
+                .mapNotNull { episode -> idsByUrl[episode.url]?.let { episode.toFusedEpisode(it) } }
+                .filter { it.episodeId !in existing },
+        )
+    }
+
+    private suspend fun restoreCustomInfo(anime: Anime, customInfo: BackupCustomInfo?) {
+        // Keep the info that is already there
+        if (customInfo == null || customInfoRepository.getEntry(anime.id) != null) return
+        val idsByUrl = getEpisodesByAnimeId.await(anime.id).associate { it.url to it.id }
+        customInfoRepository.replace(
+            entry = customInfo.toEntryInfo(anime.id),
+            items = customInfo.toItemInfos(idsByUrl),
         )
     }
 
@@ -316,9 +345,13 @@ class AnimeRestorer(
         backupCategories: List<BackupCategory>,
         history: List<BackupAnimeHistory>,
         tracks: List<BackupAnimeTracking>,
+        customInfo: BackupCustomInfo?,
+        fusedEpisodes: List<BackupFusedEpisode>,
     ): Anime {
         restoreCategories(anime, categories, backupCategories)
         restoreEpisodes(anime, episodes)
+        restoreFusedEpisodes(anime, fusedEpisodes)
+        restoreCustomInfo(anime, customInfo)
         restoreTracking(anime, tracks)
         restoreHistory(history)
         updateAnime.awaitUpdateFetchInterval(anime, now, currentFetchWindow)

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryListItem
 import eu.kanade.presentation.library.components.GlobalSearchItem
@@ -53,7 +54,7 @@ internal fun AnimeLibraryList(
             val anime = libraryItem.libraryAnime.anime
             EntryListItem(
                 isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
-                title = anime.title,
+                title = anime.displayTitle,
                 coverData = AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,

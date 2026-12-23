@@ -37,7 +37,8 @@ fun EntryToolbar(
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
     onClickRefresh: () -> Unit,
-    onClickMigrate: (() -> Unit)?,
+    onClickUpdateInfo: (() -> Unit)?,
+    onClickResetInfo: (() -> Unit)?,
     onClickSettings: (() -> Unit)?,
     // Anime only
     changeAnimeSkipIntro: (() -> Unit)?,
@@ -50,6 +51,7 @@ fun EntryToolbar(
     backgroundAlphaProvider: () -> Float,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    onClickUnfuse: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
     AppBar(
@@ -137,11 +139,27 @@ fun EntryToolbar(
                             ),
                         )
                     }
-                    if (onClickMigrate != null) {
+                    if (onClickUpdateInfo != null) {
                         add(
                             AppBar.OverflowAction(
-                                title = stringResource(MR.strings.action_migrate),
-                                onClick = onClickMigrate,
+                                title = stringResource(AYMR.strings.action_update_info),
+                                onClick = onClickUpdateInfo,
+                            ),
+                        )
+                    }
+                    if (onClickResetInfo != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(AYMR.strings.action_reset_info),
+                                onClick = onClickResetInfo,
+                            ),
+                        )
+                    }
+                    if (onClickUnfuse != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(AYMR.strings.action_unfuse),
+                                onClick = onClickUnfuse,
                             ),
                         )
                     }

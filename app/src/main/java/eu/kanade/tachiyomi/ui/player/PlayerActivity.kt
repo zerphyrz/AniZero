@@ -61,6 +61,8 @@ import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import com.hippo.unifile.UniFile
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -768,7 +770,7 @@ class PlayerActivity : BaseActivity() {
             val episode = viewModel.currentEpisode.value
 
             if (anime != null && episode != null) {
-                builder.setTitle(anime.title).setSubtitle(episode.name)
+                builder.setTitle(anime.displayTitle).setSubtitle(episode.displayName)
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1232,7 +1234,12 @@ class PlayerActivity : BaseActivity() {
 
         val intent = uri.toShareIntent(
             context = applicationContext,
-            message = stringResource(AYMR.strings.share_screenshot_info, anime.title, episode.name, seconds),
+            message = stringResource(
+                AYMR.strings.share_screenshot_info,
+                anime.displayTitle,
+                episode.displayName,
+                seconds,
+            ),
         )
         startActivity(Intent.createChooser(intent, stringResource(MR.strings.action_share)))
     }
@@ -1389,7 +1396,7 @@ class PlayerActivity : BaseActivity() {
         val episode = viewModel.currentEpisode.value ?: return
 
         // Write to mpv table
-        MPVLib.setPropertyString("user-data/current-anime/episode-title", episode.name)
+        MPVLib.setPropertyString("user-data/current-anime/episode-title", episode.displayName)
 
         val epNumber = episode.episode_number.let { number ->
             if (ceil(number) == floor(number)) number.toInt() else number
@@ -1397,9 +1404,9 @@ class PlayerActivity : BaseActivity() {
 
         val title = stringResource(
             AYMR.strings.mpv_media_title,
-            anime.title,
+            anime.displayTitle,
             epNumber,
-            episode.name,
+            episode.displayName,
         )
 
         MPVLib.setPropertyString("force-media-title", title)

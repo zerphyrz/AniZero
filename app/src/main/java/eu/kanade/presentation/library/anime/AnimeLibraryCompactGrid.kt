@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAny
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryCompactGridItem
 import eu.kanade.presentation.library.components.LanguageBadge
@@ -43,7 +44,7 @@ fun AnimeLibraryCompactGrid(
             val anime = libraryItem.libraryAnime.anime
             EntryCompactGridItem(
                 isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
-                title = anime.title.takeIf { showTitle },
+                title = anime.displayTitle.takeIf { showTitle },
                 coverData = AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,

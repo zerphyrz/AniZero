@@ -1,0 +1,25 @@
+CREATE TABLE fused_episodes(
+    episode_id INTEGER NOT NULL PRIMARY KEY,
+    number REAL NOT NULL,
+    anime_url TEXT,
+    anime_title TEXT,
+    original_name TEXT NOT NULL,
+    original_number REAL NOT NULL,
+    FOREIGN KEY(episode_id) REFERENCES episodes (_id)
+    ON DELETE CASCADE
+);
+
+getByAnimeId:
+SELECT F.*
+FROM fused_episodes AS F
+JOIN episodes AS T
+ON T._id = F.episode_id
+WHERE T.anime_id = :animeId;
+
+upsert:
+INSERT OR REPLACE INTO fused_episodes(episode_id, number, anime_url, anime_title, original_name, original_number)
+VALUES (:episodeId, :number, :animeUrl, :animeTitle, :originalName, :originalNumber);
+
+delete:
+DELETE FROM fused_episodes
+WHERE episode_id = :episodeId;

@@ -15,6 +15,8 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.custominfo.displayTitle
+import eu.kanade.domain.entries.anime.interactor.FuseAnime
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
@@ -27,6 +29,7 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.entries.anime.showFuseResult
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
@@ -71,6 +74,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
 import tachiyomi.domain.track.anime.model.AnimeTrack
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -258,7 +262,8 @@ class AnimeLibraryScreenModel(
         loggedInTrackerIds: Set<Long>,
     ): AnimeLibraryMap {
         val sortAlphabetically: (AnimeLibraryItem, AnimeLibraryItem) -> Int = { i1, i2 ->
-            i1.libraryAnime.anime.title.lowercase().compareToWithCollator(i2.libraryAnime.anime.title.lowercase())
+            i1.libraryAnime.anime.displayTitle.lowercase()
+                .compareToWithCollator(i2.libraryAnime.anime.displayTitle.lowercase())
         }
 
         val defaultTrackerScoreSortValue = -1.0
@@ -717,6 +722,17 @@ class AnimeLibraryScreenModel(
         }
     }
 
+    fun openFuseDialog() {
+        val animeList = state.value.selection.map { it.anime }.distinctBy { it.id }
+        mutableState.update { it.copy(dialog = Dialog.Fuse(animeList)) }
+    }
+
+    fun fuse(animeList: List<Anime>) {
+        screenModelScope.launchNonCancellable {
+            showFuseResult(AYMR.strings.fuse_done) { Injekt.get<FuseAnime>().fuse(animeList) }
+        }
+    }
+
     fun openDeleteAnimeDialog() {
         val nimeList = state.value.selection.map { it.anime }
         mutableState.update { it.copy(dialog = Dialog.DeleteAnime(nimeList)) }
@@ -733,6 +749,7 @@ class AnimeLibraryScreenModel(
             val initialSelection: ImmutableList<CheckboxState<Category>>,
         ) : Dialog
         data class DeleteAnime(val anime: List<Anime>) : Dialog
+        data class Fuse(val anime: List<Anime>) : Dialog
     }
 
     @Immutable

@@ -59,6 +59,10 @@ import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayPreviewUrl
+import eu.kanade.domain.custominfo.displaySummary
+import eu.kanade.domain.custominfo.withCustomInfo
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.presentation.components.relativeDateTimeText
@@ -140,7 +144,9 @@ fun AnimeScreen(
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
-    onMigrateClicked: (() -> Unit)?,
+    onUpdateInfoClicked: (() -> Unit)?,
+    onResetInfoClicked: (() -> Unit)?,
+    onUnfuseClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
 
     // For bottom action menu
@@ -179,6 +185,12 @@ fun AnimeScreen(
         navigator.push(AnimeSourcePreferencesScreen(state.source.id))
     }.takeIf { state.source is ConfigurableAnimeSource }
 
+    // Only for what is shown, the callbacks use the original info
+    val displayedAnime = state.anime.withCustomInfo()
+
+    @Suppress("NAME_SHADOWING")
+    val state = remember(state, displayedAnime) { state.copy(anime = displayedAnime) }
+
     if (!isTabletUi) {
         AnimeScreenSmallImpl(
             state = state,
@@ -206,7 +218,9 @@ fun AnimeScreen(
             onDownloadActionClicked = onDownloadActionClicked,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
-            onMigrateClicked = onMigrateClicked,
+            onUpdateInfoClicked = onUpdateInfoClicked,
+            onResetInfoClicked = onResetInfoClicked,
+            onUnfuseClicked = onUnfuseClicked,
             changeAnimeSkipIntro = changeAnimeSkipIntro,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiFillermarkClicked = onMultiFillermarkClicked,
@@ -252,7 +266,9 @@ fun AnimeScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             changeAnimeSkipIntro = changeAnimeSkipIntro,
-            onMigrateClicked = onMigrateClicked,
+            onUpdateInfoClicked = onUpdateInfoClicked,
+            onResetInfoClicked = onResetInfoClicked,
+            onUnfuseClicked = onUnfuseClicked,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiFillermarkClicked = onMultiFillermarkClicked,
             onMultiMarkAsSeenClicked = onMultiMarkAsSeenClicked,
@@ -307,7 +323,9 @@ private fun AnimeScreenSmallImpl(
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
-    onMigrateClicked: (() -> Unit)?,
+    onUpdateInfoClicked: (() -> Unit)?,
+    onResetInfoClicked: (() -> Unit)?,
+    onUnfuseClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
     onSettingsClicked: (() -> Unit)?,
 
@@ -398,7 +416,9 @@ private fun AnimeScreenSmallImpl(
                     onClickDownload = onDownloadActionClicked,
                     onClickEditCategory = onEditCategoryClicked,
                     onClickRefresh = onRefresh,
-                    onClickMigrate = onMigrateClicked,
+                    onClickUpdateInfo = onUpdateInfoClicked,
+                    onClickResetInfo = onResetInfoClicked,
+                    onClickUnfuse = onUnfuseClicked,
                     onClickSettings = onSettingsClicked,
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
                     actionModeCounter = selectedEpisodeCount,
@@ -661,7 +681,9 @@ fun AnimeScreenLargeImpl(
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
-    onMigrateClicked: (() -> Unit)?,
+    onUpdateInfoClicked: (() -> Unit)?,
+    onResetInfoClicked: (() -> Unit)?,
+    onUnfuseClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
     onSettingsClicked: (() -> Unit)?,
 
@@ -741,7 +763,9 @@ fun AnimeScreenLargeImpl(
                     onClickDownload = onDownloadActionClicked,
                     onClickEditCategory = onEditCategoryClicked,
                     onClickRefresh = onRefresh,
-                    onClickMigrate = onMigrateClicked,
+                    onClickUpdateInfo = onUpdateInfoClicked,
+                    onClickResetInfo = onResetInfoClicked,
+                    onClickUnfuse = onUnfuseClicked,
                     onCancelActionMode = { onAllEpisodeSelected(false) },
                     onClickSettings = onSettingsClicked,
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
@@ -1085,7 +1109,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                             formatEpisodeNumber(episodeItem.episode.episodeNumber),
                         )
                     } else {
-                        episodeItem.episode.name
+                        episodeItem.episode.displayName
                     },
                     date = relativeDateTimeText(episodeItem.episode.dateUpload),
                     watchProgress = episodeItem.episode.lastSecondSeen
@@ -1098,8 +1122,8 @@ private fun LazyGridScope.sharedEpisodeItems(
                             )
                         },
                     scanlator = episodeItem.episode.scanlator.takeIf { !it.isNullOrBlank() },
-                    summary = episodeItem.episode.summary.takeIf { !it.isNullOrBlank() && showSummaries },
-                    previewUrl = episodeItem.episode.previewUrl.takeIf { !it.isNullOrBlank() && showPreviews },
+                    summary = episodeItem.episode.displaySummary.takeIf { !it.isNullOrBlank() && showSummaries },
+                    previewUrl = episodeItem.episode.displayPreviewUrl.takeIf { !it.isNullOrBlank() && showPreviews },
                     seen = episodeItem.episode.seen,
                     bookmark = episodeItem.episode.bookmark,
                     fillermark = episodeItem.episode.fillermark,

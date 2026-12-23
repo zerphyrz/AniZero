@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.util.size
+import eu.kanade.tachiyomi.util.storage.moveTo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.drop
@@ -402,6 +403,48 @@ class AnimeDownloadManager(
             cache.addEpisode(newName, animeDir, anime)
         } else {
             logcat(LogPriority.ERROR) { "Could not rename downloaded episode: ${oldNames.joinToString()}" }
+        }
+    }
+
+    /**
+     * Moves the download of an episode to another anime of the same source.
+     *
+     * @param newName the name of the episode in the other anime.
+     * @return false if there is a download, but it couldn't be moved. It's still in its original place then.
+     */
+    suspend fun moveEpisode(
+        source: AnimeSource,
+        episode: Episode,
+        anime: Anime,
+        newAnime: Anime,
+        newName: String,
+    ): Boolean {
+        val folder = provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source) ?: return true
+        val animeDir = provider.findAnimeDir(anime.title, source) ?: return true
+        val newAnimeDir = provider.getAnimeDir(newAnime.title, source)
+        val newFolderName = provider.getEpisodeDirName(newName, episode.scanlator)
+
+        // Anime with the same title have the same folder
+        if (animeDir.uri == newAnimeDir.uri && folder.name == newFolderName) return true
+
+        val moved = try {
+            folder.moveTo(context, animeDir, newAnimeDir, newFolderName)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to move a downloaded episode" }
+            false
+        }
+        if (!moved) return false
+
+        cache.removeEpisode(episode, anime)
+        cache.addEpisode(newFolderName, newAnimeDir, newAnime)
+        return true
+    }
+
+    /** Deletes the download folder of the anime if there's nothing in it. */
+    suspend fun deleteAnimeDirIfEmpty(anime: Anime, source: AnimeSource) {
+        val animeDir = provider.findAnimeDir(anime.title, source) ?: return
+        if (animeDir.listFiles()?.isEmpty() == true && animeDir.delete()) {
+            cache.removeAnime(anime)
         }
     }
 

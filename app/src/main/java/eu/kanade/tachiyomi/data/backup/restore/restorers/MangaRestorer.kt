@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
+import eu.kanade.tachiyomi.data.backup.models.BackupCustomInfo
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
@@ -10,6 +11,7 @@ import tachiyomi.data.MangaUpdateStrategyColumnAdapter
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
+import tachiyomi.domain.custominfo.repository.CustomMangaInfoRepository
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
 import tachiyomi.domain.entries.manga.model.Manga
@@ -32,6 +34,7 @@ class MangaRestorer(
     private val updateManga: UpdateManga = Injekt.get(),
     private val getTracks: GetMangaTracks = Injekt.get(),
     private val insertTrack: InsertMangaTrack = Injekt.get(),
+    private val customInfoRepository: CustomMangaInfoRepository = Injekt.get(),
     fetchInterval: MangaFetchInterval = Injekt.get(),
 ) {
 
@@ -74,6 +77,7 @@ class MangaRestorer(
                 backupCategories = backupCategories,
                 history = backupManga.history,
                 tracks = backupManga.tracking,
+                customInfo = backupManga.customInfo,
                 excludedScanlators = backupManga.excludedScanlators,
             )
         }
@@ -144,6 +148,16 @@ class MangaRestorer(
             initialized = manga.description != null,
             id = insertManga(manga),
             version = manga.version,
+        )
+    }
+
+    private suspend fun restoreCustomInfo(manga: Manga, customInfo: BackupCustomInfo?) {
+        // Keep the info that is already there
+        if (customInfo == null || customInfoRepository.getEntry(manga.id) != null) return
+        val idsByUrl = getChaptersByMangaId.await(manga.id).associate { it.url to it.id }
+        customInfoRepository.replace(
+            entry = customInfo.toEntryInfo(manga.id),
+            items = customInfo.toItemInfos(idsByUrl),
         )
     }
 
@@ -279,10 +293,12 @@ class MangaRestorer(
         backupCategories: List<BackupCategory>,
         history: List<BackupHistory>,
         tracks: List<BackupTracking>,
+        customInfo: BackupCustomInfo?,
         excludedScanlators: List<String>,
     ): Manga {
         restoreCategories(manga, categories, backupCategories)
         restoreChapters(manga, chapters)
+        restoreCustomInfo(manga, customInfo)
         restoreTracking(manga, tracks)
         restoreHistory(history)
         restoreExcludedScanlators(manga, excludedScanlators)

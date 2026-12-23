@@ -1,0 +1,35 @@
+-- Info copied from another source, shown instead of the original
+CREATE TABLE custom_anime_info(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT,
+    author TEXT,
+    artist TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER,
+    cover_modified INTEGER,
+    background_modified INTEGER,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE custom_episode_info(
+    episode_id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    summary TEXT,
+    preview_url TEXT,
+    FOREIGN KEY(episode_id) REFERENCES episodes (_id)
+    ON DELETE CASCADE
+);
+
+-- Episodes of anime that were fused into one
+CREATE TABLE fused_episodes(
+    episode_id INTEGER NOT NULL PRIMARY KEY,
+    number REAL NOT NULL,
+    anime_url TEXT,
+    anime_title TEXT,
+    original_name TEXT NOT NULL,
+    original_number REAL NOT NULL,
+    FOREIGN KEY(episode_id) REFERENCES episodes (_id)
+    ON DELETE CASCADE
+);

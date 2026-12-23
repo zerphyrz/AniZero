@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAny
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.LanguageBadge
@@ -42,7 +43,7 @@ internal fun AnimeLibraryComfortableGrid(
             val anime = libraryItem.libraryAnime.anime
             EntryComfortableGridItem(
                 isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
-                title = anime.title,
+                title = anime.displayTitle,
                 coverData = AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,

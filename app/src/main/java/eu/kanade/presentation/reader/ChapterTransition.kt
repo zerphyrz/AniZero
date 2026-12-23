@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.domain.custominfo.displayName
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.data.database.models.manga.toDomainChapter
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
@@ -103,7 +104,7 @@ private fun TransitionText(
         if (topChapter != null) {
             ChapterText(
                 header = topLabel,
-                name = topChapter.name,
+                name = topChapter.displayName,
                 scanlator = topChapter.scanlator,
                 downloaded = topChapterDownloaded,
             )
@@ -128,7 +129,7 @@ private fun TransitionText(
 
             ChapterText(
                 header = bottomLabel,
-                name = bottomChapter.name,
+                name = bottomChapter.displayName,
                 scanlator = bottomChapter.scanlator,
                 downloaded = bottomChapterDownloaded,
             )

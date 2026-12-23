@@ -9,15 +9,23 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.anime.MigrateAnimeSearchScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
+import eu.kanade.tachiyomi.ui.browse.anime.updateinfo.UpdateAnimeInfoDialog
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 
-class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
+/**
+ * @param updateInfo whether to copy the info of the chosen anime to show it on this one, instead of migrating to it.
+ */
+class MigrateAnimeSearchScreen(
+    private val animeId: Long,
+    private val updateInfo: Boolean = false,
+) : Screen() {
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
 
-        val screenModel = rememberScreenModel { MigrateAnimeSearchScreenModel(animeId = animeId) }
+        val screenModel =
+            rememberScreenModel { MigrateAnimeSearchScreenModel(animeId = animeId, updateInfo = updateInfo) }
         val state by screenModel.state.collectAsState()
 
         val dialogScreenModel = rememberScreenModel {
@@ -38,7 +46,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
             onToggleResults = screenModel::toggleFilterResults,
             onClickSource = {
                 navigator.push(
-                    AnimeSourceSearchScreen(dialogState.anime!!, it.id, state.searchQuery),
+                    AnimeSourceSearchScreen(dialogState.anime!!, it.id, state.searchQuery, updateInfo),
                 )
             },
             onClickItem = {
@@ -51,6 +59,16 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
 
         when (val dialog = dialogState.dialog) {
             is AnimeMigrateSearchScreenDialogScreenModel.Dialog.Migrate -> {
+                if (updateInfo) {
+                    UpdateAnimeInfoDialog(
+                        anime = dialogState.anime!!,
+                        from = dialog.anime,
+                        onDismissRequest = { dialogScreenModel.setDialog(null) },
+                        onClickTitle = { navigator.push(AnimeScreen(dialog.anime.id, true)) },
+                        onUpdated = { navigator.popUntil { it is AnimeScreen } },
+                    )
+                    return
+                }
                 MigrateAnimeDialog(
                     oldAnime = dialogState.anime!!,
                     newAnime = dialog.anime,

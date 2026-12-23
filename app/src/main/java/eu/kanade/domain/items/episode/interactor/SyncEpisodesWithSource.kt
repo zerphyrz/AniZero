@@ -10,7 +10,9 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadProvider
 import tachiyomi.data.items.episode.EpisodeSanitizer
+import tachiyomi.domain.custominfo.service.ItemMatcher
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.interactor.ShouldUpdateDbEpisode
 import tachiyomi.domain.items.episode.interactor.UpdateEpisode
@@ -34,6 +36,7 @@ class SyncEpisodesWithSource(
     private val updateEpisode: UpdateEpisode,
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId,
     private val libraryPreferences: LibraryPreferences,
+    private val fusedEpisodeRepository: FusedEpisodeRepository,
 ) {
 
     /**
@@ -68,13 +71,16 @@ class SyncEpisodesWithSource(
             }
 
         val dbEpisodes = getEpisodesByAnimeId.await(anime.id)
+        val fusedEpisodes = fusedEpisodeRepository.getByAnimeId(anime.id).associateBy { it.episodeId }
 
         val newEpisodes = mutableListOf<Episode>()
         val updatedEpisodes = mutableListOf<Episode>()
         val removedEpisodes = dbEpisodes.filterNot { dbEpisode ->
-            sourceEpisodes.any { sourceEpisode ->
-                dbEpisode.url == sourceEpisode.url
-            }
+            // The source doesn't have the episodes of other anime that were fused into this one
+            fusedEpisodes[dbEpisode.id]?.animeUrl != null ||
+                sourceEpisodes.any { sourceEpisode ->
+                    dbEpisode.url == sourceEpisode.url
+                }
         }
 
         // Used to not set upload date of older episodes
@@ -97,9 +103,19 @@ class SyncEpisodesWithSource(
                 episode.name,
                 episode.episodeNumber,
             )
-            episode = episode.copy(episodeNumber = episodeNumber)
-
             val dbEpisode = dbEpisodes.find { it.url == episode.url }
+            episode = episode.copy(
+                episodeNumber = when {
+                    fusedEpisodes.isEmpty() -> episodeNumber
+                    else -> dbEpisode?.let { fusedEpisodes[it.id]?.number }
+                        ?: ItemMatcher.getNumber(
+                            entryTitle = anime.title,
+                            item = ItemMatcher.Item(0L, episode.name, episodeNumber),
+                            isSingle = sourceEpisodes.size == 1,
+                        )
+                        ?: episodeNumber
+                },
+            )
 
             if (dbEpisode == null) {
                 val toAddEpisode = if (episode.dateUpload == 0L) {

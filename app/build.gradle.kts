@@ -19,8 +19,8 @@ android {
     defaultConfig {
         applicationId = "app.anizero"
 
-        versionCode = 135
-        versionName = "1.1.1"
+        versionCode = 136
+        versionName = "1.2.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

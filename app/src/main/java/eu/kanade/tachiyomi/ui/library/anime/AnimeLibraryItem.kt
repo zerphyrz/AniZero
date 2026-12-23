@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
+import eu.kanade.domain.custominfo.withCustomInfo
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -26,14 +27,16 @@ data class AnimeLibraryItem(
             val id = constraint.substringAfter("id:").toLongOrNull()
             return libraryAnime.id == id
         }
+        val anime = libraryAnime.anime.withCustomInfo()
         return libraryAnime.anime.title.contains(constraint, true) ||
-            (libraryAnime.anime.author?.contains(constraint, true) ?: false) ||
-            (libraryAnime.anime.artist?.contains(constraint, true) ?: false) ||
-            (libraryAnime.anime.description?.contains(constraint, true) ?: false) ||
+            anime.title.contains(constraint, true) ||
+            (anime.author?.contains(constraint, true) ?: false) ||
+            (anime.artist?.contains(constraint, true) ?: false) ||
+            (anime.description?.contains(constraint, true) ?: false) ||
             constraint.split(",").map { it.trim() }.all { subconstraint ->
                 checkNegatableConstraint(subconstraint) {
                     sourceName.contains(it, true) ||
-                        (libraryAnime.anime.genre?.any { genre -> genre.equals(it, true) } ?: false)
+                        (anime.genre?.any { genre -> genre.equals(it, true) } ?: false)
                 }
             }
     }

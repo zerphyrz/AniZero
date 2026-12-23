@@ -29,7 +29,9 @@ import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.domain.entries.anime.interactor.FuseAnime
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.entries.anime.FuseAnimeDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
@@ -172,6 +174,8 @@ data object AnimeLibraryTab : Tab {
                         .takeIf { state.selection.fastAll { !it.anime.isLocal() } },
                     onDeleteClicked = screenModel::openDeleteAnimeDialog,
                     isManga = false,
+                    onFuseClicked = screenModel::openFuseDialog
+                        .takeIf { FuseAnime.canFuse(state.selection.map { it.anime }) },
                 )
             },
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -258,6 +262,16 @@ data object AnimeLibraryTab : Tab {
                     onConfirm = { include, exclude ->
                         screenModel.clearSelection()
                         screenModel.setAnimeCategories(dialog.anime, include, exclude)
+                    },
+                )
+            }
+            is AnimeLibraryScreenModel.Dialog.Fuse -> {
+                FuseAnimeDialog(
+                    count = dialog.anime.size,
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = {
+                        screenModel.fuse(dialog.anime)
+                        screenModel.clearSelection()
                     },
                 )
             }

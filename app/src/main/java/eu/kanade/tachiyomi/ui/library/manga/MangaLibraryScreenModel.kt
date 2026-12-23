@@ -15,6 +15,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
@@ -255,7 +256,8 @@ class MangaLibraryScreenModel(
         loggedInTrackerIds: Set<Long>,
     ): MangaLibraryMap {
         val sortAlphabetically: (MangaLibraryItem, MangaLibraryItem) -> Int = { i1, i2 ->
-            i1.libraryManga.manga.title.lowercase().compareToWithCollator(i2.libraryManga.manga.title.lowercase())
+            i1.libraryManga.manga.displayTitle.lowercase()
+                .compareToWithCollator(i2.libraryManga.manga.displayTitle.lowercase())
         }
 
         val defaultTrackerScoreSortValue = -1.0

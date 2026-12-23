@@ -52,6 +52,10 @@ class BackupAnime(
     @ProtoNumber(505) var seasonNumber: Double = -1.0,
     @ProtoNumber(506) var seasonSourceOrder: Long = 0,
     @ProtoNumber(507) var fetchType: FetchType = FetchType.Episodes,
+
+    // AniZero specific values
+    @ProtoNumber(950) var customInfo: BackupCustomInfo? = null,
+    @ProtoNumber(951) var fusedEpisodes: List<BackupFusedEpisode> = emptyList(),
 ) {
     fun getAnimeImpl(): Anime {
         return Anime.create().copy(

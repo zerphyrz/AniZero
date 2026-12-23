@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.download.anime
 import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
 import eu.davidea.viewholders.FlexibleViewHolder
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.anime.transferDetails
@@ -41,7 +43,7 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
         notifyError()
 
         // Update the manga title
-        binding.mangaFullTitle.text = download.anime.title
+        binding.mangaFullTitle.text = download.anime.displayTitle
 
         // Update the progress bar and the number of downloaded pages
         val video = download.video
@@ -58,7 +60,7 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
 
     /** Shows why the download failed in place of the name of the episode, which needs the space. */
     fun notifyError() {
-        binding.chapterTitle.text = download.error ?: download.episode.name
+        binding.chapterTitle.text = download.error ?: download.episode.displayName
     }
 
     /**

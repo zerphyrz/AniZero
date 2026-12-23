@@ -43,6 +43,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.items.episode.model.toDbEpisode
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
@@ -1262,7 +1264,7 @@ class PlayerViewModel @JvmOverloads constructor(
             val anime = getAnime.await(animeId)
             if (anime != null) {
                 _currentAnime.update { _ -> anime }
-                animeTitle.update { _ -> anime.title }
+                animeTitle.update { _ -> anime.displayTitle }
                 sourceManager.isInitialized.first { it }
                 episodeId = initialEpisodeId
 
@@ -1282,7 +1284,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
 
                 // Write to mpv table
-                MPVLib.setPropertyString("user-data/current-anime/anime-title", anime.title)
+                MPVLib.setPropertyString("user-data/current-anime/anime-title", anime.displayTitle)
                 MPVLib.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
                 MPVLib.setPropertyString(
                     "user-data/current-anime/category",
@@ -1328,7 +1330,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun updateEpisode(episode: Episode) {
-        mediaTitle.update { _ -> episode.name }
+        mediaTitle.update { _ -> episode.displayName }
         _isEpisodeOnline.update { _ -> isEpisodeOnline() == true }
         MPVLib.setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
     }
@@ -1645,7 +1647,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
             EpisodeLoadResult(
                 hosterList = currentHosterList,
-                episodeTitle = anime.title + " - " + chosenEpisode.name,
+                episodeTitle = anime.displayTitle + " - " + chosenEpisode.displayName,
                 source = source,
             )
         }

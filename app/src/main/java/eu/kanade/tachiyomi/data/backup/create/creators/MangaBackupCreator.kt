@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
+import eu.kanade.tachiyomi.data.backup.models.BackupCustomInfo
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.backupChapterMapper
@@ -10,8 +11,10 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
+import tachiyomi.domain.custominfo.repository.CustomMangaInfoRepository
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
+import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -19,6 +22,8 @@ class MangaBackupCreator(
     private val handler: MangaDatabaseHandler = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getHistory: GetMangaHistory = Injekt.get(),
+    private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
+    private val customInfoRepository: CustomMangaInfoRepository = Injekt.get(),
 ) {
 
     suspend operator fun invoke(mangas: List<Manga>, options: BackupOptions): List<BackupManga> {
@@ -46,6 +51,16 @@ class MangaBackupCreator(
             }
                 .takeUnless(List<BackupChapter>::isEmpty)
                 ?.let { mangaObject.chapters = it }
+        }
+
+        customInfoRepository.getEntry(manga.id)?.let { info ->
+            val names = if (options.chapters) customInfoRepository.getItemsByEntryId(manga.id) else emptyList()
+            val urlsById = if (names.isEmpty()) {
+                emptyMap()
+            } else {
+                getChaptersByMangaId.await(manga.id).associate { it.id to it.url }
+            }
+            mangaObject.customInfo = BackupCustomInfo.create(info, names, urlsById)
         }
 
         if (options.categories) {

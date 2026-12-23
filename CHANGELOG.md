@@ -10,6 +10,18 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.2.0] - 2026-12-23
+
+### Added
+
+- Added "Update" to anime and manga, which copies the title, cover, description, genres and episode or chapter names from another source without changing the source or the downloads
+- Added "Fuse" to the anime library, which puts the episodes and downloads of several entries into one, for torrent sources that have an entry for every episode. "Unfuse" splits them again
+- Added "Undo update" to show the original info again
+
+### Changed
+
+- "Update" replaces "Migrate" in the menu of anime and manga. Migrating is still possible from Browse > Migrate
+
 ## [v1.1.1] - 2026-12-23
 
 ### Improved

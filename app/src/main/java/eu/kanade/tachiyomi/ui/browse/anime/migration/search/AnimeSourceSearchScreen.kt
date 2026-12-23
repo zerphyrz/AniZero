@@ -26,6 +26,7 @@ import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.SourceFilterAnimeDialog
+import eu.kanade.tachiyomi.ui.browse.anime.updateinfo.UpdateAnimeInfoDialog
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
@@ -43,6 +44,7 @@ data class AnimeSourceSearchScreen(
     private val oldAnime: Anime,
     private val sourceId: Long,
     private val query: String?,
+    private val updateInfo: Boolean = false,
 ) : Screen() {
 
     @Composable
@@ -121,6 +123,16 @@ data class AnimeSourceSearchScreen(
                 )
             }
             is BrowseAnimeSourceScreenModel.Dialog.Migrate -> {
+                if (updateInfo) {
+                    UpdateAnimeInfoDialog(
+                        anime = oldAnime,
+                        from = dialog.newAnime,
+                        onDismissRequest = onDismissRequest,
+                        onClickTitle = { navigator.push(AnimeScreen(dialog.newAnime.id, true)) },
+                        onUpdated = { navigator.popUntil { it is AnimeScreen } },
+                    )
+                    return
+                }
                 MigrateAnimeDialog(
                     oldAnime = oldAnime,
                     newAnime = dialog.newAnime,

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.storage.anime
 
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.ui.storage.CommonStorageScreenModel
@@ -35,7 +36,7 @@ class AnimeStorageScreenModel(
     getDownloadCount = { downloadManager.getDownloadCount(anime) },
     getId = { id },
     getCategoryId = { category },
-    getTitle = { anime.title },
+    getTitle = { anime.displayTitle },
     getThumbnail = { anime.thumbnailUrl },
 ) {
     override fun deleteEntry(id: Long) {

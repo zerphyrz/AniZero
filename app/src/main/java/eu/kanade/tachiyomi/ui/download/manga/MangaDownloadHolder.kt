@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.download.manga
 import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
 import eu.davidea.viewholders.FlexibleViewHolder
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.databinding.DownloadItemBinding
@@ -35,10 +37,10 @@ class MangaDownloadHolder(private val view: View, val adapter: MangaDownloadAdap
     fun bind(download: MangaDownload) {
         this.download = download
         // Update the chapter name.
-        binding.chapterTitle.text = download.chapter.name
+        binding.chapterTitle.text = download.chapter.displayName
 
         // Update the manga title
-        binding.mangaFullTitle.text = download.manga.title
+        binding.mangaFullTitle.text = download.manga.displayTitle
 
         // Update the progress bar and the number of downloaded pages
         val pages = download.pages

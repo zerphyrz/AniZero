@@ -1,0 +1,23 @@
+-- Info copied from another source, shown instead of the original
+CREATE TABLE custom_manga_info(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT,
+    author TEXT,
+    artist TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER,
+    cover_modified INTEGER,
+    background_modified INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE custom_chapter_info(
+    chapter_id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    summary TEXT,
+    preview_url TEXT,
+    FOREIGN KEY(chapter_id) REFERENCES chapters (_id)
+    ON DELETE CASCADE
+);

@@ -15,6 +15,8 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
+import eu.kanade.domain.custominfo.UpdateAnimeInfo
+import eu.kanade.domain.entries.anime.interactor.FuseAnime
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
@@ -57,11 +59,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -89,6 +94,7 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
 import tachiyomi.domain.entries.anime.model.NoSeasonsException
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
+import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
@@ -152,6 +158,10 @@ class AnimeScreenModel(
     internal val setAnimeViewerFlags: SetAnimeViewerFlags = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
+
+    val isFused = Injekt.get<FusedEpisodeRepository>().subscribeByAnimeId(animeId)
+        .map { episodes -> episodes.any { it.animeUrl != null } }
+        .stateIn(screenModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val successState: State.Success?
         get() = state.value as? State.Success
@@ -1552,6 +1562,8 @@ class AnimeScreenModel(
         data class DeleteEpisodes(val episodes: List<Episode>) : Dialog
         data class DuplicateAnime(val anime: Anime, val duplicate: Anime) : Dialog
         data class Migrate(val newAnime: Anime, val oldAnime: Anime) : Dialog
+        data object ResetInfo : Dialog
+        data object Unfuse : Dialog
         data class SetAnimeFetchInterval(val anime: Anime) : Dialog
         data class ShowQualities(val episode: Episode, val anime: Anime, val source: AnimeSource) : Dialog
         data object ChangeAnimeSkipIntro : Dialog
@@ -1584,6 +1596,26 @@ class AnimeScreenModel(
 
     fun showImagesDialog() {
         updateSuccessState { it.copy(dialog = Dialog.FullImages) }
+    }
+
+    fun showUnfuseDialog() {
+        updateSuccessState { it.copy(dialog = Dialog.Unfuse) }
+    }
+
+    fun unfuse() {
+        val anime = successState?.anime ?: return
+        screenModelScope.launchNonCancellable {
+            showFuseResult(AYMR.strings.unfuse_done) { Injekt.get<FuseAnime>().unfuse(anime) }
+        }
+    }
+
+    fun showResetInfoDialog() {
+        updateSuccessState { it.copy(dialog = Dialog.ResetInfo) }
+    }
+
+    fun resetInfo() {
+        val anime = successState?.anime ?: return
+        screenModelScope.launchIO { Injekt.get<UpdateAnimeInfo>().reset(anime) }
     }
 
     fun showMigrateDialog(duplicate: Anime) {

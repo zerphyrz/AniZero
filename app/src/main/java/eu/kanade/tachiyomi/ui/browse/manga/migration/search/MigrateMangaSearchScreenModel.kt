@@ -6,12 +6,14 @@ import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSourceFilter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import tachiyomi.domain.custominfo.service.ReleaseName
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class MigrateMangaSearchScreenModel(
     val mangaId: Long,
+    updateInfo: Boolean = false,
     initialExtensionFilter: String = "",
     getManga: GetManga = Injekt.get(),
 ) : MangaSearchScreenModel() {
@@ -23,7 +25,8 @@ class MigrateMangaSearchScreenModel(
             mutableState.update {
                 it.copy(
                     fromSourceId = manga.source,
-                    searchQuery = manga.title,
+                    // Torrents have the names of releases, which aren't found in other sources
+                    searchQuery = if (updateInfo) ReleaseName.parseTitle(manga.title) else manga.title,
                 )
             }
 

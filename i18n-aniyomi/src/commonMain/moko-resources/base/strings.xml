@@ -638,4 +638,27 @@
     <string name="download_file_missing">The downloaded video file is missing or incomplete</string>
     <string name="torrent_error_no_peers">No peers are sharing this torrent right now</string>
     <string name="torrent_error_invalid">This isn\'t a valid torrent</string>
+    <string name="action_update_info">Update</string>
+    <string name="action_reset_info">Undo update</string>
+    <string name="reset_info_confirm">Show the original title, cover, description and names again? Downloads aren\'t affected.</string>
+    <string name="update_info_episode_names">Episode names</string>
+    <string name="update_info_chapter_names">Chapter names</string>
+    <string name="update_info_categories">Categories and genres</string>
+    <string name="update_info_cover">Cover image</string>
+    <string name="update_info_description">Description, author and status</string>
+    <string name="update_info_hint">Only what is shown changes. Your downloads and the source stay the same.</string>
+    <string name="update_info_in_progress">Copying info…</string>
+    <string name="update_info_done">Info updated</string>
+    <string name="update_info_done_episodes">Info updated, names found for %1$d of %2$d episodes</string>
+    <string name="update_info_done_chapters">Info updated, names found for %1$d of %2$d chapters</string>
+    <string name="update_info_cover_failed">Info updated, but the cover couldn\'t be copied: %s</string>
+    <string name="action_fuse">Fuse</string>
+    <string name="action_unfuse">Unfuse</string>
+    <string name="fuse_confirm">Put the episodes of these %d entries into one? Their downloads and watch progress are kept.</string>
+    <string name="unfuse_confirm">Put every episode back into its own entry, with its download?</string>
+    <string name="fuse_done">Fused into one entry</string>
+    <string name="unfuse_done">Split into separate entries again</string>
+    <string name="fuse_error_unsupported">Only anime of the same source can be fused</string>
+    <string name="fuse_error_downloading">Wait for the downloads of these entries to finish, or cancel them first</string>
+    <string name="fuse_error_move">A downloaded episode couldn\'t be moved. Nothing was deleted, you can try again.</string>
 </resources>

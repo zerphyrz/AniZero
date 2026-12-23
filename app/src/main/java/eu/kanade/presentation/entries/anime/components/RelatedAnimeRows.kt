@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
@@ -157,7 +158,7 @@ private fun RelatedAnimeItem(
         LibraryDisplayMode.List,
         -> {
             EntryComfortableGridItem(
-                title = anime.title,
+                title = anime.displayTitle,
                 titleMaxLines = 3,
                 coverData = anime.asAnimeCover(),
                 coverAlpha = coverAlpha,
@@ -168,7 +169,7 @@ private fun RelatedAnimeItem(
         }
         LibraryDisplayMode.CompactGrid -> {
             EntryCompactGridItem(
-                title = anime.title,
+                title = anime.displayTitle,
                 coverData = anime.asAnimeCover(),
                 coverAlpha = coverAlpha,
                 coverBadgeStart = { InLibraryBadge(enabled = anime.favorite) },

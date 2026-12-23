@@ -23,6 +23,9 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifAnimeSourcesLoaded
+import eu.kanade.domain.custominfo.CustomInfo
+import eu.kanade.domain.custominfo.displayName
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
 import eu.kanade.domain.entries.anime.model.toSAnime
@@ -34,8 +37,10 @@ import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.anime.UnfuseAnimeDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
+import eu.kanade.presentation.entries.components.ResetInfoDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
 import eu.kanade.presentation.util.AssistContentScreen
@@ -109,6 +114,7 @@ class AnimeScreen(
         }
 
         val successState = state as AnimeScreenModel.State.Success
+        val isFused by screenModel.isFused.collectAsStateWithLifecycle()
         val isAnimeHttpSource = remember { successState.source is AnimeHttpSource }
 
         LaunchedEffect(successState.anime, screenModel.source) {
@@ -195,9 +201,12 @@ class AnimeScreen(
             onEditFetchIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf {
                 successState.anime.favorite
             },
-            onMigrateClicked = {
-                navigator.push(MigrateAnimeSearchScreen(successState.anime.id))
+            onUpdateInfoClicked = {
+                navigator.push(MigrateAnimeSearchScreen(successState.anime.id, updateInfo = true))
             }.takeIf { successState.anime.favorite },
+            onResetInfoClicked = screenModel::showResetInfoDialog
+                .takeIf { successState.anime.id in CustomInfo.animes.entries },
+            onUnfuseClicked = screenModel::showUnfuseDialog.takeIf { isFused },
             changeAnimeSkipIntro = screenModel::showAnimeSkipIntroDialog
                 .takeIf { successState.anime.favorite && successState.anime.fetchType == FetchType.Episodes },
             onMultiBookmarkClicked = screenModel::bookmarkEpisodes,
@@ -270,6 +279,20 @@ class AnimeScreen(
                 )
             }
 
+            AnimeScreenModel.Dialog.Unfuse -> {
+                UnfuseAnimeDialog(
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = screenModel::unfuse,
+                )
+            }
+
+            AnimeScreenModel.Dialog.ResetInfo -> {
+                ResetInfoDialog(
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = screenModel::resetInfo,
+                )
+            }
+
             is AnimeScreenModel.Dialog.Migrate -> {
                 MigrateAnimeDialog(
                     oldAnime = dialog.oldAnime,
@@ -318,7 +341,7 @@ class AnimeScreen(
                 NavigatorAdaptiveSheet(
                     screen = AnimeTrackInfoDialogHomeScreen(
                         animeId = successState.anime.id,
-                        animeTitle = successState.anime.title,
+                        animeTitle = successState.anime.displayTitle,
                         sourceId = successState.source.id,
                     ),
                     enableSwipeDismiss = { it.lastItem is AnimeTrackInfoDialogHomeScreen },
@@ -394,7 +417,7 @@ class AnimeScreen(
                         formatEpisodeNumber(dialog.episode.episodeNumber),
                     )
                 } else {
-                    dialog.episode.name
+                    dialog.episode.displayName
                 }
                 NavigatorAdaptiveSheet(
                     screen = EpisodeOptionsDialogScreen(

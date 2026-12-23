@@ -1,0 +1,30 @@
+CREATE TABLE custom_chapter_info(
+    chapter_id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    summary TEXT,
+    preview_url TEXT,
+    FOREIGN KEY(chapter_id) REFERENCES chapters (_id)
+    ON DELETE CASCADE
+);
+
+-- The join is needed to be notified of deleted chapters, as their id can be used again
+getAll:
+SELECT C.*
+FROM custom_chapter_info AS C
+JOIN chapters AS T
+ON T._id = C.chapter_id;
+
+getByMangaId:
+SELECT C.*
+FROM custom_chapter_info AS C
+JOIN chapters AS T
+ON T._id = C.chapter_id
+WHERE T.manga_id = :mangaId;
+
+upsert:
+INSERT OR REPLACE INTO custom_chapter_info(chapter_id, name, summary, preview_url)
+VALUES (:chapterId, :name, :summary, :previewUrl);
+
+deleteByMangaId:
+DELETE FROM custom_chapter_info
+WHERE chapter_id IN (SELECT _id FROM chapters WHERE manga_id = :mangaId);

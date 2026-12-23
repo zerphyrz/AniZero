@@ -14,6 +14,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
@@ -103,7 +104,7 @@ class AnimeLibraryUpdateNotifier(
             )
 
         if (!securityPreferences.hideNotificationContent().get()) {
-            val updatingText = anime.joinToString("\n") { it.title.chop(40) }
+            val updatingText = anime.joinToString("\n") { it.displayTitle.chop(40) }
             progressNotificationBuilder.setStyle(NotificationCompat.BigTextStyle().bigText(updatingText))
         }
 
@@ -247,7 +248,7 @@ class AnimeLibraryUpdateNotifier(
     private suspend fun createNewEpisodesNotification(anime: Anime, episodes: Array<Episode>): Notification {
         val icon = getAnimeIcon(anime)
         return context.notificationBuilder(Notifications.CHANNEL_NEW_CHAPTERS_EPISODES) {
-            setContentTitle(anime.title)
+            setContentTitle(anime.displayTitle)
 
             val description = getNewEpisodesDescription(episodes)
             setContentText(description)

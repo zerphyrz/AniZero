@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.EntryCompactGridItem
@@ -33,7 +34,7 @@ fun AnimeSeasonListItem(
             formatEpisodeNumber(itemAnime.seasonNumber),
         )
     } else {
-        itemAnime.title
+        itemAnime.displayTitle
     }
 
     when (anime.seasonDisplayGridMode) {

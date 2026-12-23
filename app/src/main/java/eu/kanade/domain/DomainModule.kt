@@ -1,7 +1,10 @@
 package eu.kanade.domain
 
+import eu.kanade.domain.custominfo.UpdateAnimeInfo
+import eu.kanade.domain.custominfo.UpdateMangaInfo
 import eu.kanade.domain.download.anime.interactor.DeleteEpisodeDownload
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload
+import eu.kanade.domain.entries.anime.interactor.FuseAnime
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
 import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.SyncSeasonsWithSource
@@ -72,8 +75,11 @@ import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
 import tachiyomi.data.category.anime.AnimeCategoryRepositoryImpl
 import tachiyomi.data.category.manga.MangaCategoryRepositoryImpl
 import tachiyomi.data.custombutton.CustomButtonRepositoryImpl
+import tachiyomi.data.custominfo.CustomAnimeInfoRepositoryImpl
+import tachiyomi.data.custominfo.CustomMangaInfoRepositoryImpl
 import tachiyomi.data.entries.anime.AnimeRelationRepositoryImpl
 import tachiyomi.data.entries.anime.AnimeRepositoryImpl
+import tachiyomi.data.entries.anime.FusedEpisodeRepositoryImpl
 import tachiyomi.data.entries.manga.MangaRepositoryImpl
 import tachiyomi.data.history.anime.AnimeHistoryRepositoryImpl
 import tachiyomi.data.history.manga.MangaHistoryRepositoryImpl
@@ -121,6 +127,8 @@ import tachiyomi.domain.custombuttons.interactor.ReorderCustomButton
 import tachiyomi.domain.custombuttons.interactor.ToggleFavoriteCustomButton
 import tachiyomi.domain.custombuttons.interactor.UpdateCustomButton
 import tachiyomi.domain.custombuttons.repository.CustomButtonRepository
+import tachiyomi.domain.custominfo.repository.CustomAnimeInfoRepository
+import tachiyomi.domain.custominfo.repository.CustomMangaInfoRepository
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
@@ -135,6 +143,7 @@ import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
 import tachiyomi.domain.entries.anime.repository.AnimeRelationRepository
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
+import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
@@ -316,7 +325,7 @@ class DomainModule : InjektModule {
         addFactory { UpdateEpisode(get()) }
         addFactory { SetSeenStatus(get(), get(), get(), get()) }
         addFactory { ShouldUpdateDbEpisode() }
-        addFactory { SyncEpisodesWithSource(get(), get(), get(), get(), get(), get(), get(), get()) }
+        addFactory { SyncEpisodesWithSource(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
         addFactory { FilterEpisodesForDownload(get(), get(), get()) }
 
         addSingletonFactory<ChapterRepository> { ChapterRepositoryImpl(get()) }
@@ -414,5 +423,25 @@ class DomainModule : InjektModule {
         addFactory { TrackSelect(get(), get()) }
 
         addFactory { UpdateAnimeFromRemote(get(), get(), get(), get(), get(), get(), get()) }
+
+        addSingletonFactory<FusedEpisodeRepository> { FusedEpisodeRepositoryImpl(get()) }
+        addFactory {
+            FuseAnime(
+                get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            )
+        }
+
+        addSingletonFactory<CustomAnimeInfoRepository> { CustomAnimeInfoRepositoryImpl(get()) }
+        addSingletonFactory<CustomMangaInfoRepository> { CustomMangaInfoRepositoryImpl(get()) }
+        addFactory {
+            UpdateAnimeInfo(
+                get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            )
+        }
+        addFactory {
+            UpdateMangaInfo(
+                get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            )
+        }
     }
 }

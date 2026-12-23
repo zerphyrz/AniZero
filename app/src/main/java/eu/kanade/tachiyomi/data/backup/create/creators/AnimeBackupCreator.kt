@@ -3,14 +3,19 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
+import eu.kanade.tachiyomi.data.backup.models.BackupCustomInfo
 import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
+import eu.kanade.tachiyomi.data.backup.models.BackupFusedEpisode
 import eu.kanade.tachiyomi.data.backup.models.backupAnimeTrackMapper
 import eu.kanade.tachiyomi.data.backup.models.backupEpisodeMapper
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.custominfo.repository.CustomAnimeInfoRepository
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
 import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
+import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -18,6 +23,9 @@ class AnimeBackupCreator(
     private val handler: AnimeDatabaseHandler = Injekt.get(),
     private val getCategories: GetAnimeCategories = Injekt.get(),
     private val getHistory: GetAnimeHistory = Injekt.get(),
+    private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
+    private val customInfoRepository: CustomAnimeInfoRepository = Injekt.get(),
+    private val fusedEpisodeRepository: FusedEpisodeRepository = Injekt.get(),
 ) {
 
     suspend operator fun invoke(animes: List<Anime>, options: BackupOptions): List<BackupAnime> {
@@ -40,6 +48,26 @@ class AnimeBackupCreator(
             }
                 .takeUnless(List<BackupEpisode>::isEmpty)
                 ?.let { animeObject.episodes = it }
+        }
+
+        if (options.chapters) {
+            val fused = fusedEpisodeRepository.getByAnimeId(anime.id)
+            if (fused.isNotEmpty()) {
+                val urlsById = getEpisodesByAnimeId.await(anime.id).associate { it.id to it.url }
+                animeObject.fusedEpisodes = fused.mapNotNull { episode ->
+                    urlsById[episode.episodeId]?.let { BackupFusedEpisode.create(it, episode) }
+                }
+            }
+        }
+
+        customInfoRepository.getEntry(anime.id)?.let { info ->
+            val names = if (options.chapters) customInfoRepository.getItemsByEntryId(anime.id) else emptyList()
+            val urlsById = if (names.isEmpty()) {
+                emptyMap()
+            } else {
+                getEpisodesByAnimeId.await(anime.id).associate { it.id to it.url }
+            }
+            animeObject.customInfo = BackupCustomInfo.create(info, names, urlsById)
         }
 
         if (options.categories) {

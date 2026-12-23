@@ -1,0 +1,37 @@
+CREATE TABLE custom_manga_info(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT,
+    author TEXT,
+    artist TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER,
+    cover_modified INTEGER,
+    background_modified INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+-- The join is needed to be notified of deleted entries, as their id can be used again
+getAll:
+SELECT C.*
+FROM custom_manga_info AS C
+JOIN mangas AS T
+ON T._id = C.manga_id;
+
+getByMangaId:
+SELECT *
+FROM custom_manga_info
+WHERE manga_id = :mangaId;
+
+upsert:
+INSERT OR REPLACE INTO custom_manga_info(
+    manga_id, title, author, artist, description, genre, status, cover_modified, background_modified
+)
+VALUES (
+    :mangaId, :title, :author, :artist, :description, :genre, :status, :coverModified, :backgroundModified
+);
+
+deleteByMangaId:
+DELETE FROM custom_manga_info
+WHERE manga_id = :mangaId;

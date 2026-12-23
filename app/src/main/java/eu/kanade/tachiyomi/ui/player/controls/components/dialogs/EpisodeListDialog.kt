@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.custominfo.displayName
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.data.database.models.anime.Episode
@@ -90,7 +91,7 @@ fun EpisodeListDialog(
                             formatEpisodeNumber(episode.episode_number.toDouble()),
                         )
                     } else {
-                        episode.name
+                        episode.displayName
                     }
 
                     val date = episode.date_upload

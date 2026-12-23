@@ -1,0 +1,30 @@
+CREATE TABLE custom_episode_info(
+    episode_id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    summary TEXT,
+    preview_url TEXT,
+    FOREIGN KEY(episode_id) REFERENCES episodes (_id)
+    ON DELETE CASCADE
+);
+
+-- The join is needed to be notified of deleted episodes, as their id can be used again
+getAll:
+SELECT C.*
+FROM custom_episode_info AS C
+JOIN episodes AS T
+ON T._id = C.episode_id;
+
+getByAnimeId:
+SELECT C.*
+FROM custom_episode_info AS C
+JOIN episodes AS T
+ON T._id = C.episode_id
+WHERE T.anime_id = :animeId;
+
+upsert:
+INSERT OR REPLACE INTO custom_episode_info(episode_id, name, summary, preview_url)
+VALUES (:episodeId, :name, :summary, :previewUrl);
+
+deleteByAnimeId:
+DELETE FROM custom_episode_info
+WHERE episode_id IN (SELECT _id FROM episodes WHERE anime_id = :animeId);

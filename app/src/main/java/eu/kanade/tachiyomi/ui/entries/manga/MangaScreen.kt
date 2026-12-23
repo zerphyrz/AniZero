@@ -25,12 +25,15 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
+import eu.kanade.domain.custominfo.CustomInfo
+import eu.kanade.domain.custominfo.displayTitle
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
+import eu.kanade.presentation.entries.components.ResetInfoDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
@@ -161,9 +164,11 @@ class MangaScreen(
             onEditFetchIntervalClicked = screenModel::showSetMangaFetchIntervalDialog.takeIf {
                 successState.manga.favorite
             },
-            onMigrateClicked = {
-                navigator.push(MigrateMangaSearchScreen(successState.manga.id))
+            onUpdateInfoClicked = {
+                navigator.push(MigrateMangaSearchScreen(successState.manga.id, updateInfo = true))
             }.takeIf { successState.manga.favorite },
+            onResetInfoClicked = screenModel::showResetInfoDialog
+                .takeIf { successState.manga.id in CustomInfo.mangas.entries },
             onMultiBookmarkClicked = screenModel::bookmarkChapters,
             onMultiMarkAsReadClicked = screenModel::markChaptersRead,
             onMarkPreviousAsReadClicked = screenModel::markPreviousChapterRead,
@@ -220,6 +225,13 @@ class MangaScreen(
                 )
             }
 
+            MangaScreenModel.Dialog.ResetInfo -> {
+                ResetInfoDialog(
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = screenModel::resetInfo,
+                )
+            }
+
             is MangaScreenModel.Dialog.Migrate -> {
                 MigrateMangaDialog(
                     oldManga = dialog.oldManga,
@@ -247,7 +259,7 @@ class MangaScreen(
                 NavigatorAdaptiveSheet(
                     screen = MangaTrackInfoDialogHomeScreen(
                         mangaId = successState.manga.id,
-                        mangaTitle = successState.manga.title,
+                        mangaTitle = successState.manga.displayTitle,
                         sourceId = successState.source.id,
                     ),
                     enableSwipeDismiss = { it.lastItem is MangaTrackInfoDialogHomeScreen },

@@ -21,6 +21,8 @@ Discover and watch anime, cartoons, series, and more – easier than ever on you
 * Light and dark themes, plus a custom one made from any color you like.
 * Your own image as the app logo and home screen icon.
 * Fast anime downloads over several connections, and one-tap downloads from torrent extensions.
+* Copy the title, cover, description and episode names of an entry from another source, for example to show AniList's info on a torrent you download from Nyaa.
+* Fuse several entries, like the single episodes on Nyaa, into one entry with all their episodes and downloads.
 * Manga extension stores in the `index.pb` format.
 * Schedule updating your library for new chapters/episodes.
 * Create backups locally to read/watch offline or to your desired cloud service.
