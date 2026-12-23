@@ -126,3 +126,12 @@ internal class RateLimitInterceptor(
         return response
     }
 }
+
+/**
+ * Drops the rate limits a source set for its website. Video files usually are on other hosts, and
+ * downloading them in many small requests would otherwise be held to the website's limit.
+ */
+fun OkHttpClient.Builder.removeRateLimits() = apply {
+    interceptors().removeAll { it is RateLimitInterceptor }
+    networkInterceptors().removeAll { it is RateLimitInterceptor }
+}

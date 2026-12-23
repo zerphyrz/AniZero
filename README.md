@@ -20,6 +20,7 @@ Discover and watch anime, cartoons, series, and more – easier than ever on you
 * Categories to organize your library.
 * Light and dark themes, plus a custom one made from any color you like.
 * Your own image as the app logo and home screen icon.
+* Fast anime downloads over several connections, and one-tap downloads from torrent extensions.
 * Manga extension stores in the `index.pb` format.
 * Schedule updating your library for new chapters/episodes.
 * Create backups locally to read/watch offline or to your desired cloud service.
@@ -55,7 +56,7 @@ Builds are signed with a temporary debug key unless these repository secrets are
 
 ## Credits
 
-AniZero is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi), which is based on [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi. Thank you to [everyone who contributed](https://github.com/aniyomiorg/aniyomi/graphs/contributors) to them.
+AniZero is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi), which is based on [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi. Thank you to [everyone who contributed](https://github.com/aniyomiorg/aniyomi/graphs/contributors) to them. The parallel downloads are based on those of [Animetail](https://github.com/Animetailapp/Animetail).
 
 ## Disclaimer
 

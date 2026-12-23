@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.download.anime
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
@@ -93,11 +94,7 @@ internal class AnimeDownloadNotifier(private val context: Context) {
                 )
             }
 
-            val downloadingProgressText = if (download.progress == 0) {
-                context.stringResource(MR.strings.update_check_notification_download_in_progress)
-            } else {
-                context.stringResource(AYMR.strings.episode_downloading_progress, download.progress)
-            }
+            val downloadingProgressText = download.progressText(context)
 
             if (preferences.hideNotificationContent().get()) {
                 setContentTitle(downloadingProgressText)
@@ -235,3 +232,21 @@ internal class AnimeDownloadNotifier(private val context: Context) {
         isDownloading = false
     }
 }
+
+/** "Downloading (45%) • 3.2 MB/s • 24 peers", without what isn't known. */
+private fun AnimeDownload.progressText(context: Context): String = buildList {
+    add(
+        when {
+            progress > 0 -> context.stringResource(AYMR.strings.episode_downloading_progress, progress)
+            isTorrent && peers == 0 -> context.stringResource(AYMR.strings.torrent_finding_peers)
+            else -> context.stringResource(MR.strings.update_check_notification_download_in_progress)
+        },
+    )
+    addAll(transferDetails(context))
+}.joinToString(" • ")
+
+/** The speed and the peers of the download, if known. */
+fun AnimeDownload.transferDetails(context: Context): List<String> = listOfNotNull(
+    bytesPerSecond.takeIf { it > 0 }?.let { "${Formatter.formatShortFileSize(context, it)}/s" },
+    peers.takeIf { it > 0 }?.let { context.stringResource(AYMR.strings.torrent_peers, it) },
+)

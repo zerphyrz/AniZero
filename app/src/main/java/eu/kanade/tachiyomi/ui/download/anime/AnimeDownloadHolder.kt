@@ -5,6 +5,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import eu.davidea.viewholders.FlexibleViewHolder
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.anime.transferDetails
 import eu.kanade.tachiyomi.databinding.DownloadItemBinding
 import eu.kanade.tachiyomi.util.view.popupMenu
 import tachiyomi.core.common.i18n.stringResource
@@ -75,10 +76,17 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
      * Updates the text field of the number of downloaded pages.
      */
     fun notifyDownloadedPages() {
-        binding.downloadProgressText.text = if (download.progress == 0) {
-            view.context.stringResource(MR.strings.update_check_notification_download_in_progress)
-        } else {
-            view.context.stringResource(AYMR.strings.episode_download_progress, download.progress)
+        val context = view.context
+        val details = download.transferDetails(context)
+        binding.downloadProgressText.text = when {
+            download.progress > 0 -> {
+                val progress = context.stringResource(AYMR.strings.episode_download_progress, download.progress)
+                // Only the first, the speed, to leave space for the title
+                listOfNotNull(progress, details.firstOrNull()).joinToString(" • ")
+            }
+            details.isNotEmpty() -> details.first()
+            download.isTorrent -> context.stringResource(AYMR.strings.torrent_finding_peers)
+            else -> context.stringResource(MR.strings.update_check_notification_download_in_progress)
         }
     }
 

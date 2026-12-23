@@ -43,6 +43,40 @@ data class AnimeDownload(
             progressStateFlow.value = value
         }
 
+    @Transient
+    private val _speedFlow = MutableStateFlow(0L)
+
+    @Transient
+    val speedFlow = _speedFlow.asStateFlow()
+
+    /** Current download speed, 0 when unknown. */
+    var bytesPerSecond: Long
+        get() = _speedFlow.value
+        set(value) {
+            _speedFlow.value = value
+        }
+
+    /** Whether the video comes from a torrent, which [peers] and [savedBytes] are for. */
+    @Transient
+    @Volatile
+    var isTorrent: Boolean = false
+
+    @Transient
+    private val _peersFlow = MutableStateFlow(0)
+
+    @Transient
+    val peersFlow = _peersFlow.asStateFlow()
+
+    var peers: Int
+        get() = _peersFlow.value
+        set(value) {
+            _peersFlow.value = value
+        }
+
+    @Transient
+    @Volatile
+    var savedBytes: Long = 0
+
     /**
      * Updates the status of the download
      *

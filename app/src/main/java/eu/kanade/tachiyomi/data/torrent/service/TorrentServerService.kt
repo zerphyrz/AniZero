@@ -8,13 +8,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import aniyomi.core.common.torrent.ProxyMode
-import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
-import aniyomi.core.common.torrent.TorrentServerUtils
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
-import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import kotlinx.coroutines.CoroutineScope
@@ -34,10 +30,6 @@ import kotlin.time.Duration.Companion.seconds
 class TorrentServerService : Service() {
     private val serviceScope = CoroutineScope(EmptyCoroutineContext)
     private val applicationContext = Injekt.get<Application>()
-    private val networkPreferences = Injekt.get<NetworkPreferences>()
-    private val torrentPreferences = Injekt.get<TorrentPreferences>()
-    private val torrentServerUtils = Injekt.get<TorrentServerUtils>()
-    private val api = Injekt.get<TorrentServerApi>()
 
     override fun onBind(p0: Intent?): IBinder? = null
 
@@ -46,11 +38,13 @@ class TorrentServerService : Service() {
             if (it.action != null) {
                 when (it.action) {
                     ACTION_START -> {
+                        isRunning = true
                         startServer()
                         notification(applicationContext)
                         return START_STICKY
                     }
                     ACTION_STOP -> {
+                        isRunning = false
                         stopServer()
                         return START_NOT_STICKY
                     }
@@ -62,24 +56,7 @@ class TorrentServerService : Service() {
 
     private fun startServer() {
         serviceScope.launch {
-            if (api.echo() == "") {
-                if (networkPreferences.verboseLogging().get()) {
-                    TorrServer.registerLogCallback()
-                }
-
-                val proxyMode = torrentPreferences.torrServerProxyMode().get()
-                val port = TorrServer.startServer(
-                    port = torrentPreferences.torrServerPort().get(),
-                    path = filesDir.absolutePath,
-                    proxyMode = proxyMode.value,
-                    proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
-                )
-                if (port != -1) {
-                    api.setPort(port)
-                    wait(10)
-                    torrentServerUtils.setTrackersList()
-                }
-            }
+            TorrentServerController.ensureRunning()
         }
     }
 
@@ -142,6 +119,11 @@ class TorrentServerService : Service() {
         const val ACTION_STOP = "stop_torrent_server"
         val applicationContext = Injekt.get<Application>()
         val api = Injekt.get<TorrentServerApi>()
+
+        /** Whether the server was started for the player, which then has to stay on. */
+        @Volatile
+        var isRunning = false
+            private set
 
         suspend fun start() {
             try {

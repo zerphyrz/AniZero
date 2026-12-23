@@ -453,7 +453,11 @@ class AnimeDownloadManager(
         .flatMapLatest { downloads ->
             downloads
                 .map { download ->
-                    download.progressFlow.drop(1).map { download }
+                    merge(
+                        download.progressFlow.drop(1),
+                        download.speedFlow.drop(1),
+                        download.peersFlow.drop(1),
+                    ).map { download }
                 }
                 .merge()
         }

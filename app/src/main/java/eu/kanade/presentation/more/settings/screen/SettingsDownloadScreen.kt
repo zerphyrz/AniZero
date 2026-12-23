@@ -103,7 +103,12 @@ object SettingsDownloadScreen : SearchableSettings {
                 entries = (1..5).associateWith { it.toString() }.toImmutableMap(),
                 title = stringResource(AYMR.strings.pref_download_slots),
             ),
-            Preference.PreferenceItem.InfoPreference(stringResource(AYMR.strings.download_slots_info)),
+            Preference.PreferenceItem.ListPreference(
+                preference = downloadPreferences.connectionsPerDownload(),
+                entries = listOf(1, 2, 4, 6, 8, 12, 16).associateWith { it.toString() }.toImmutableMap(),
+                title = stringResource(AYMR.strings.pref_download_connections),
+            ),
+            Preference.PreferenceItem.InfoPreference(stringResource(AYMR.strings.download_connections_info)),
             getDeleteChaptersGroup(
                 downloadPreferences = downloadPreferences,
                 animeCategories = allAnimeCategories.toImmutableList(),

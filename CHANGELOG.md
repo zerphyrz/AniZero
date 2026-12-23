@@ -10,6 +10,26 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.1.0] - 2026-12-23
+
+### Added
+
+- Added one-tap episode downloads from torrent extensions, without having to enable TorrServer first
+- Added the speed and the number of peers to the anime download queue and notification
+- Added a setting for the number of connections per episode
+
+### Improved
+
+- Improved anime download speed by downloading several parts at once (from [Animetail](https://github.com/Animetailapp/Animetail))
+- Torrent downloads continue where they stopped after being paused or interrupted
+- Show why downloads don't start when they are limited to Wi-Fi
+
+### Fixed
+
+- Fixed the "Maximum downloads" setting not doing anything for anime
+- Fixed incomplete anime downloads being saved as finished
+- Fixed torrents with several files downloading the wrong one or nothing
+
 ## [v1.0.0] - 2026-12-23
 
 First version of AniZero, based on Aniyomi v0.18.2.1.

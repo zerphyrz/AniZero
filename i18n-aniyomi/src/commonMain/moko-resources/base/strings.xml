@@ -630,4 +630,11 @@
     <string name="custom_app_icon_updated">Icon updated</string>
     <string name="custom_app_icon_error">Couldn\'t use this image</string>
     <string name="custom_app_icon_unsupported">Your launcher doesn\'t support adding icons</string>
+    <string name="pref_download_connections">Connections per episode</string>
+    <string name="download_connections_info">More connections make anime downloads faster on servers that limit the speed of each one. Use fewer if downloads from a source keep failing.</string>
+    <string name="download_wifi_only_hint">Downloads are set to Wi-Fi only. Turn it off in Settings → Downloads to use mobile data.</string>
+    <string name="torrent_finding_peers">Finding peers</string>
+    <string name="torrent_peers">%d peers</string>
+    <string name="torrent_error_no_peers">No peers are sharing this torrent right now</string>
+    <string name="torrent_error_invalid">This isn\'t a valid torrent</string>
 </resources>
