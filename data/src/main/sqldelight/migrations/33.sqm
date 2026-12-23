@@ -17,5 +17,5 @@ SELECT base_url || '/repo.json', name, coalesce(short_name, name), signing_key_f
 DROP TABLE extension_repos;
 
 -- Add source provided metadata (extensions-lib 1.6)
-ALTER TABLE mangas ADD COLUMN memo BLOB NOT NULL DEFAULT x'7b7d';
-ALTER TABLE chapters ADD COLUMN memo BLOB NOT NULL DEFAULT x'7b7d';
+ALTER TABLE mangas ADD COLUMN memo BLOB NOT NULL DEFAULT '{}';
+ALTER TABLE chapters ADD COLUMN memo BLOB NOT NULL DEFAULT '{}';

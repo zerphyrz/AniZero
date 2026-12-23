@@ -49,7 +49,8 @@ object FetchTypeColumnAdapter : ColumnAdapter<FetchType, Long> {
 
 object MemoColumnAdapter : ColumnAdapter<JsonObject, ByteArray> {
     override fun decode(databaseValue: ByteArray): JsonObject {
-        return Json.decodeFromString<JsonObject>(databaseValue.decodeToString())
+        // The column default is stored as text, which Android can return with its null terminator
+        return Json.decodeFromString<JsonObject>(databaseValue.decodeToString().trimEnd('\u0000'))
     }
 
     override fun encode(value: JsonObject): ByteArray {

@@ -25,6 +25,10 @@ First version of AniZero, based on Aniyomi v0.18.2.1.
 
 - Renamed the app to AniZero, with a new icon and application ID
 
+### Fixed
+
+- Fixed the project no longer building because FlexibleAdapter was removed from JitPack
+
 ## [v0.18.2.1] - 2026-09-14
 
 ### Added
