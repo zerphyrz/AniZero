@@ -86,6 +86,11 @@ class TorrentServerApi(
         network.client.newCall(torrentRequest("rem", hash)).await().close()
     }
 
+    /** Stops all torrents and forgets about them. */
+    suspend fun removeAllTorrents() {
+        network.client.newCall(torrentRequest("wipe", "")).awaitSuccess().close()
+    }
+
     private fun torrentRequest(action: String, hash: String) = POST(
         "$hostUrl/torrents",
         body = json.encodeToString(TorrentRequest(action, hash = hash))

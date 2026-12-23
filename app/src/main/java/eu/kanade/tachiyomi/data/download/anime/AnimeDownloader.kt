@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.core.net.toUri
 import aniyomi.core.common.torrent.TorrentLink
 import aniyomi.core.common.torrent.TorrentServerApi
@@ -36,6 +37,7 @@ import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.toFFmpegString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -303,7 +305,6 @@ class AnimeDownloader(
         if (episodes.isEmpty()) return
 
         val source = sourceManager.get(anime.source) as? AnimeHttpSource ?: return
-        val wasEmpty = queueState.value.isEmpty()
 
         val episodesToQueue = episodes.asSequence()
             // Filter out those already downloaded.
@@ -319,8 +320,9 @@ class AnimeDownloader(
         if (episodesToQueue.isNotEmpty()) {
             addAllToQueue(episodesToQueue)
 
-            // Start downloader if needed
-            if (autoStart && wasEmpty) {
+            // Start downloader if needed. Failed or interrupted downloads stay in the queue, so it may be
+            // stopped even though the queue wasn't empty
+            if (autoStart && !isRunning) {
                 val queuedDownloads =
                     queueState.value.count { it: AnimeDownload -> it.source !is UnmeteredSource }
                 val maxDownloadsFromSource = queueState.value
@@ -357,13 +359,7 @@ class AnimeDownloader(
 
         val availSpace = DiskUtil.getAvailableStorageSpace(animeDir)
         if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
-            download.status = AnimeDownload.State.ERROR
-            notifier.onError(
-                context.stringResource(AYMR.strings.download_insufficient_space),
-                download.episode.name,
-                download.anime.title,
-                download.anime.id,
-            )
+            fail(download, context.stringResource(AYMR.strings.download_insufficient_space))
             return
         }
 
@@ -394,7 +390,7 @@ class AnimeDownloader(
             }
 
             if (!isDownloadSuccessful(download, tmpDir)) {
-                download.status = AnimeDownload.State.ERROR
+                fail(download, context.stringResource(AYMR.strings.download_file_missing))
                 return
             }
 
@@ -411,15 +407,23 @@ class AnimeDownloader(
             if (error is CancellationException) throw error
             // If the video threw, it will resume here
             logcat(LogPriority.ERROR, error)
-            download.status = AnimeDownload.State.ERROR
-            notifier.onError(
-                error.message,
-                download.episode.name,
-                download.anime.title,
-                download.anime.id,
-            )
+            fail(download, error.reason())
         }
     }
+
+    /**
+     * Marks [download] as failed and says why. The notification is easy to miss or turned off, so it's
+     * also shown on the screen and in the queue.
+     */
+    private suspend fun fail(download: AnimeDownload, reason: String) {
+        download.error = reason
+        notifier.onError(reason, download.episode.name, download.anime.title, download.anime.id)
+        withUIContext { context.toast(reason, Toast.LENGTH_LONG) }
+        // Last, as it frees the slot of this download, which cancels its job
+        download.status = AnimeDownload.State.ERROR
+    }
+
+    private fun Throwable.reason(): String = message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName
 
     /**
      * Gets the video file if already downloaded, otherwise downloads it
@@ -456,6 +460,7 @@ class AnimeDownloader(
 
                     download.status = AnimeDownload.State.DOWNLOADING
                     download.progress = 0
+                    download.error = null
 
                     // If videoFile is not existing then download it
                     if (preferences.useExternalDownloader().get() == download.changeDownloader) {
@@ -503,8 +508,9 @@ class AnimeDownloader(
             httpServer?.stop()
             if (e is CancellationException) throw e
             video.status = Video.State.ERROR
-            notifier.onError(e.message, download.episode.name, download.anime.title, download.anime.id)
             progressJob?.cancel()
+            // Without this the caller only sees that the file is missing
+            throw e
         }
     }
 

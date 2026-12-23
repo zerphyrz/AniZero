@@ -14,12 +14,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.injectLazy
 import xyz.secozzi.torrserver.TorrServer
 import java.io.IOException
+import java.net.ServerSocket
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -40,21 +44,36 @@ object TorrentServerController {
 
     private val users = AtomicInteger()
 
-    /** Runs [block] with the server on, and turns it off some time after the last use. */
+    /** Guarded by [mutex]. */
+    private var started = false
+
+    /** Runs [block] with the server on, and leaves its torrents some time after the last use. */
     suspend fun <T> use(block: suspend () -> T): T {
         users.incrementAndGet()
         try {
             if (!ensureRunning()) throw IOException(context.stringResource(AYMR.strings.torrserver_disabled))
             return block()
         } finally {
-            if (users.decrementAndGet() == 0) scope.launch { stopWhenUnused() }
+            if (users.decrementAndGet() == 0) scope.launch { leaveTorrentsWhenUnused() }
         }
     }
 
-    private suspend fun stopWhenUnused() {
-        delay(STOP_DELAY)
+    /**
+     * Stops downloading and sharing torrents, unless something still needs them.
+     *
+     * The server itself is never stopped: TorrServer.stopServer() closes its database but leaves its
+     * port open, so it can't be started again until the app restarts, fails every request until then,
+     * and crashes the app when it's stopped again.
+     */
+    suspend fun leaveTorrentsWhenUnused(delay: Duration = LEAVE_DELAY) {
+        delay(delay)
         mutex.withLock {
-            if (users.get() == 0 && !TorrentServerService.isRunning && api.echo() != "") TorrServer.stopServer()
+            if (users.get() != 0 || TorrentServerService.isRunning || api.echo() == "") return
+            try {
+                api.removeAllTorrents()
+            } catch (e: IOException) {
+                logcat(LogPriority.WARN, e) { "Failed to remove the torrents" }
+            }
         }
     }
 
@@ -62,25 +81,39 @@ object TorrentServerController {
     suspend fun ensureRunning(): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (api.echo() != "") return@withLock true
+            // Only slow to answer, a second one would break the first
+            if (started) return@withLock TorrentServerService.wait(10)
 
             if (networkPreferences.verboseLogging().get()) {
                 TorrServer.registerLogCallback()
             }
             val proxyMode = torrentPreferences.torrServerProxyMode().get()
+            // Other apps with a torrent server use the same port by default, and only one can have it
+            val preferredPort = torrentPreferences.torrServerPort().get()
             val port = TorrServer.startServer(
-                port = torrentPreferences.torrServerPort().get(),
+                port = if (isPortFree(preferredPort)) preferredPort else findFreePort(),
                 path = context.filesDir.absolutePath,
                 proxyMode = proxyMode.value,
                 proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
             )
             if (port == -1) return@withLock false
 
+            started = true
             api.setPort(port)
-            TorrentServerService.wait(10).also { started ->
-                if (started) torrentServerUtils.setTrackersList()
+            TorrentServerService.wait(10).also { answered ->
+                if (answered) torrentServerUtils.setTrackersList()
             }
         }
     }
 
-    private val STOP_DELAY = 60.seconds
+    private fun isPortFree(port: String): Boolean = try {
+        ServerSocket(port.toInt()).close()
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun findFreePort(): String = ServerSocket(0).use { it.localPort.toString() }
+
+    private val LEAVE_DELAY = 60.seconds
 }

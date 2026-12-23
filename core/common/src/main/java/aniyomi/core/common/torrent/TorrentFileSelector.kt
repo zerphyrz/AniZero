@@ -47,10 +47,13 @@ object TorrentFileSelector {
     }
 
     private fun namedInTitle(files: List<FileStats>, videoTitle: String): FileStats? {
-        val titleLines = videoTitle.lines().map { it.trim() }
-        return files
-            .filter { File(it.path).name in titleLines }
+        val titleLines = videoTitle.lines().map { it.comparable() }.filter { it.isNotEmpty() }
+        // The server puts the name of the torrent before the path of each file, extensions don't
+        return files.filter { it.path.substringAfter('/').comparable() in titleLines }.singleOrNull()
             // Two files with the same name in different folders can't be told apart by the title.
-            .singleOrNull()
+            ?: files.filter { File(it.path).name.comparable() in titleLines }.singleOrNull()
     }
+
+    /** Extensions change the punctuation of file names, e.g. Nyaa's turns "[1080p]" into "(1080p)". */
+    private fun String.comparable(): String = filter { it.isLetterOrDigit() }.lowercase()
 }

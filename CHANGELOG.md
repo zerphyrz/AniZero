@@ -10,6 +10,19 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.1.1] - 2026-12-23
+
+### Improved
+
+- Show why an anime download failed on the screen and in the download queue
+
+### Fixed
+
+- Fixed new anime downloads not starting while a failed or interrupted one is in the queue
+- Fixed torrent downloads failing, and the app crashing, after the torrent server had been idle or stopped
+- Fixed torrents not working while another app with a torrent server is running
+- Fixed the Nyaa extension downloading the wrong episode of torrents with several files
+
 ## [v1.1.0] - 2026-12-23
 
 ### Added

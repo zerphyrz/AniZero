@@ -77,6 +77,11 @@ data class AnimeDownload(
     @Volatile
     var savedBytes: Long = 0
 
+    /** Why the last attempt failed, for [State.ERROR]. */
+    @Transient
+    @Volatile
+    var error: String? = null
+
     /**
      * Updates the status of the download
      *

@@ -635,6 +635,7 @@
     <string name="download_wifi_only_hint">Downloads are set to Wi-Fi only. Turn it off in Settings → Downloads to use mobile data.</string>
     <string name="torrent_finding_peers">Finding peers</string>
     <string name="torrent_peers">%d peers</string>
+    <string name="download_file_missing">The downloaded video file is missing or incomplete</string>
     <string name="torrent_error_no_peers">No peers are sharing this torrent right now</string>
     <string name="torrent_error_invalid">This isn\'t a valid torrent</string>
 </resources>

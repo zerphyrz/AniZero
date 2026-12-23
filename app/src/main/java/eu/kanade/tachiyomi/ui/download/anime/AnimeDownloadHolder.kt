@@ -38,8 +38,7 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
      */
     fun bind(download: AnimeDownload) {
         this.download = download
-        // Update the chapter name.
-        binding.chapterTitle.text = download.episode.name
+        notifyError()
 
         // Update the manga title
         binding.mangaFullTitle.text = download.anime.title
@@ -57,10 +56,16 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
         }
     }
 
+    /** Shows why the download failed in place of the name of the episode, which needs the space. */
+    fun notifyError() {
+        binding.chapterTitle.text = download.error ?: download.episode.name
+    }
+
     /**
      * Updates the progress bar of the download.
      */
     fun notifyProgress() {
+        notifyError()
         if (binding.downloadProgress.max == 1) {
             binding.downloadProgress.max = 100
         }
@@ -79,6 +84,7 @@ class AnimeDownloadHolder(private val view: View, val adapter: AnimeDownloadAdap
         val context = view.context
         val details = download.transferDetails(context)
         binding.downloadProgressText.text = when {
+            download.error != null -> context.stringResource(AYMR.strings.download_error)
             download.progress > 0 -> {
                 val progress = context.stringResource(AYMR.strings.episode_download_progress, download.progress)
                 // Only the first, the speed, to leave space for the title

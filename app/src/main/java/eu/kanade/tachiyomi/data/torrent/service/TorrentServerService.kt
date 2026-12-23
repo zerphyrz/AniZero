@@ -23,8 +23,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import xyz.secozzi.torrserver.TorrServer
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class TorrentServerService : Service() {
@@ -62,7 +62,7 @@ class TorrentServerService : Service() {
 
     private fun stopServer() {
         serviceScope.launch {
-            TorrServer.stopServer()
+            TorrentServerController.leaveTorrentsWhenUnused(Duration.ZERO)
             applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
             stopSelf()
         }

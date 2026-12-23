@@ -68,6 +68,20 @@ class TorrentFileSelectorTest {
     }
 
     @Test
+    fun `file name with changed punctuation wins over the index`() {
+        // The Nyaa extension numbers files in the torrent's order, and changes brackets and slashes
+        val files = listOf(
+            FileStats(id = 1, path = "[Group] Show/Extras/[Group] Show - 01 [1080p].mkv", length = 10),
+            FileStats(id = 2, path = "[Group] Show/[Group] Show - 01 [1080p].mkv", length = 20),
+            FileStats(id = 3, path = "[Group] Show/[Group] Show - 02 [1080p].mkv", length = 30),
+        )
+        val index = TorrentFileIndex.ServerId(3)
+
+        assertEquals(2, TorrentFileSelector.select(files, index, videoTitle = "(Group) Show - 01 (1080p).mkv"))
+        assertEquals(1, TorrentFileSelector.select(files, index, "Extras📂 (Group) Show - 01 (1080p).mkv"))
+    }
+
+    @Test
     fun `missing index and title picks the largest`() {
         assertEquals(2, TorrentFileSelector.select(seasonPack, index = null, videoTitle = ""))
     }
