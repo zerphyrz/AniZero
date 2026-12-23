@@ -40,13 +40,7 @@ class AppUpdateChecker {
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    if (isPreviewBuildType) {
-        "aniyomiorg/aniyomi-preview"
-    } else {
-        "aniyomiorg/aniyomi"
-    }
-}
+const val GITHUB_REPO = "zerphyrz/AniZero"
 
 val RELEASE_TAG: String by lazy {
     if (isPreviewBuildType) {

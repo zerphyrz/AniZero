@@ -61,8 +61,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link to add manga repos -->
-            <intent-filter android:label="@string/action_add_repo">
+            <!-- Deep link to add manga extension store -->
+            <intent-filter android:label="@string/action_addExtensionStore">
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
@@ -70,6 +70,7 @@
 
                 <data android:scheme="tachiyomi" />
                 <data android:host="add-repo" />
+                <data android:host="extension-store" />
             </intent-filter>
 
             <!-- Legacy deeplink to add anime extension store -->

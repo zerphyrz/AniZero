@@ -62,7 +62,7 @@ private class MonetSystemColorScheme(context: Context) : BaseColorScheme() {
     override val darkScheme = dynamicDarkColorScheme(context)
 }
 
-private class MonetCompatColorScheme(context: Context, seed: Int) : BaseColorScheme() {
+internal class MonetCompatColorScheme(context: Context, seed: Int) : BaseColorScheme() {
 
     override val lightScheme = generateColorSchemeFromSeed(context = context, seed = seed, dark = false)
     override val darkScheme = generateColorSchemeFromSeed(context = context, seed = seed, dark = true)
@@ -94,7 +94,7 @@ private class MonetCompatColorScheme(context: Context, seed: Int) : BaseColorSch
                 onSecondaryContainer = dynamicColors.onSecondaryContainer().getArgb(scheme).toComposeColor(),
                 tertiary = dynamicColors.tertiary().getArgb(scheme).toComposeColor(),
                 onTertiary = dynamicColors.onTertiary().getArgb(scheme).toComposeColor(),
-                tertiaryContainer = dynamicColors.tertiary().getArgb(scheme).toComposeColor(),
+                tertiaryContainer = dynamicColors.tertiaryContainer().getArgb(scheme).toComposeColor(),
                 onTertiaryContainer = dynamicColors.onTertiaryContainer().getArgb(scheme).toComposeColor(),
                 background = dynamicColors.background().getArgb(scheme).toComposeColor(),
                 onBackground = dynamicColors.onBackground().getArgb(scheme).toComposeColor(),

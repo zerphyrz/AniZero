@@ -8,7 +8,6 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
-import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -19,7 +18,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CustomButtonRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionsRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
-import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionRepoRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -44,7 +43,7 @@ class BackupRestorer(
     private val mangaCategoriesRestorer: MangaCategoriesRestorer = MangaCategoriesRestorer(),
     private val preferenceRestorer: PreferenceRestorer = PreferenceRestorer(context),
     private val animeExtensionStoreRestorer: AnimeExtensionStoreRestorer = AnimeExtensionStoreRestorer(),
-    private val mangaExtensionRepoRestorer: MangaExtensionRepoRestorer = MangaExtensionRepoRestorer(),
+    private val mangaExtensionStoreRestorer: MangaExtensionStoreRestorer = MangaExtensionStoreRestorer(),
     private val customButtonRestorer: CustomButtonRestorer = CustomButtonRestorer(),
     private val animeRestorer: AnimeRestorer = AnimeRestorer(),
     private val mangaRestorer: MangaRestorer = MangaRestorer(),
@@ -98,7 +97,7 @@ class BackupRestorer(
             restoreAmount += 1
         }
         if (options.extensionStores) {
-            restoreAmount += backup.backupAnimeExtensionStores.size + backup.backupMangaExtensionRepo.size
+            restoreAmount += backup.backupAnimeExtensionStores.size + backup.backupMangaExtensionStores.size
         }
         if (options.customButtons) {
             restoreAmount += 1
@@ -128,7 +127,7 @@ class BackupRestorer(
                 restoreManga(backup.backupManga, if (options.categories) backup.backupCategories else emptyList())
             }
             if (options.extensionStores) {
-                restoreExtensionStores(backup.backupAnimeExtensionStores, backup.backupMangaExtensionRepo)
+                restoreExtensionStores(backup.backupAnimeExtensionStores, backup.backupMangaExtensionStores)
             }
             if (options.customButtons) {
                 restoreCustomButtons(backup.backupCustomButton)
@@ -233,7 +232,7 @@ class BackupRestorer(
 
     private fun CoroutineScope.restoreExtensionStores(
         backupAnimeExtensionStores: List<BackupExtensionStore>,
-        backupMangaExtensionRepo: List<BackupExtensionRepos>,
+        backupMangaExtensionStores: List<BackupExtensionStore>,
     ) = launch {
         backupAnimeExtensionStores
             .forEach {
@@ -254,19 +253,19 @@ class BackupRestorer(
                 )
             }
 
-        backupMangaExtensionRepo
+        backupMangaExtensionStores
             .forEach {
                 ensureActive()
 
                 try {
-                    mangaExtensionRepoRestorer(it)
+                    mangaExtensionStoreRestorer(it)
                 } catch (e: Exception) {
                     errors.add(Date() to "Error Adding Manga Repo: ${it.name} : ${e.message}")
                 }
 
                 restoreProgress += 1
                 notifier.showRestoreProgress(
-                    context.stringResource(MR.strings.extensionRepo_settings),
+                    context.stringResource(MR.strings.extensionStores),
                     restoreProgress,
                     restoreAmount,
                     isSync,
@@ -303,7 +302,7 @@ class BackupRestorer(
     private fun writeErrorLog(): File {
         try {
             if (errors.isNotEmpty()) {
-                val file = context.createFileInCacheDir("aniyomi_restore_error.txt")
+                val file = context.createFileInCacheDir("anizero_restore_error.txt")
                 val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
                 file.bufferedWriter().use { out ->

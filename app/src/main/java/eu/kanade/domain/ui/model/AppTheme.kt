@@ -7,6 +7,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 enum class AppTheme(val titleRes: StringResource?) {
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
+    CUSTOM(AYMR.strings.theme_custom),
     CLOUDFLARE(AYMR.strings.theme_cloudflare),
     COTTONCANDY(AYMR.strings.theme_cottoncandy),
     DOOM(AYMR.strings.theme_doom),

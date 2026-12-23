@@ -50,21 +50,20 @@ import eu.kanade.domain.track.manga.interactor.TrackChapter
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import mihon.data.extension.anime.repository.AnimeExtensionStoreRepositoryImpl
 import mihon.data.extension.anime.service.AnimeExtensionStoreService
-import mihon.data.repository.manga.MangaExtensionRepoRepositoryImpl
+import mihon.data.extension.manga.repository.MangaExtensionStoreRepositoryImpl
+import mihon.data.extension.manga.service.MangaExtensionStoreService
 import mihon.domain.extension.anime.interactor.AddAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStoreCountAsFlow
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extension.anime.interactor.RemoveAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.UpdateAnimeExtensionStores
 import mihon.domain.extension.anime.repository.AnimeExtensionStoreRepository
-import mihon.domain.extensionrepo.manga.interactor.CreateMangaExtensionRepo
-import mihon.domain.extensionrepo.manga.interactor.DeleteMangaExtensionRepo
-import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
-import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepoCount
-import mihon.domain.extensionrepo.manga.interactor.ReplaceMangaExtensionRepo
-import mihon.domain.extensionrepo.manga.interactor.UpdateMangaExtensionRepo
-import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
-import mihon.domain.extensionrepo.service.ExtensionRepoService
+import mihon.domain.extension.manga.interactor.AddMangaExtensionStore
+import mihon.domain.extension.manga.interactor.GetMangaExtensionStoreCountAsFlow
+import mihon.domain.extension.manga.interactor.GetMangaExtensionStores
+import mihon.domain.extension.manga.interactor.RemoveMangaExtensionStore
+import mihon.domain.extension.manga.interactor.UpdateMangaExtensionStores
+import mihon.domain.extension.manga.repository.MangaExtensionStoreRepository
 import mihon.domain.items.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.items.episode.interactor.FilterEpisodesForDownload
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
@@ -384,8 +383,6 @@ class DomainModule : InjektModule {
         addFactory { TrustAnimeExtension(get(), get()) }
         addFactory { TrustMangaExtension(get(), get()) }
 
-        addFactory { ExtensionRepoService(get(), get()) }
-
         addSingletonFactory { AnimeExtensionStoreService(get(), get(), get()) }
         addSingletonFactory<AnimeExtensionStoreRepository> { AnimeExtensionStoreRepositoryImpl(get(), get()) }
         addFactory { AddAnimeExtensionStore(get()) }
@@ -396,13 +393,13 @@ class DomainModule : InjektModule {
         addFactory { ToggleAnimeIncognito(get()) }
         addFactory { GetAnimeIncognitoState(get(), get(), get()) }
 
-        addSingletonFactory<MangaExtensionRepoRepository> { MangaExtensionRepoRepositoryImpl(get()) }
-        addFactory { GetMangaExtensionRepo(get()) }
-        addFactory { GetMangaExtensionRepoCount(get()) }
-        addFactory { CreateMangaExtensionRepo(get(), get()) }
-        addFactory { DeleteMangaExtensionRepo(get()) }
-        addFactory { ReplaceMangaExtensionRepo(get()) }
-        addFactory { UpdateMangaExtensionRepo(get(), get()) }
+        addSingletonFactory { MangaExtensionStoreService(get(), get(), get()) }
+        addSingletonFactory<MangaExtensionStoreRepository> { MangaExtensionStoreRepositoryImpl(get(), get()) }
+        addFactory { AddMangaExtensionStore(get()) }
+        addFactory { GetMangaExtensionStoreCountAsFlow(get()) }
+        addFactory { GetMangaExtensionStores(get()) }
+        addFactory { RemoveMangaExtensionStore(get()) }
+        addFactory { UpdateMangaExtensionStores(get()) }
         addFactory { ToggleMangaIncognito(get()) }
         addFactory { GetMangaIncognitoState(get(), get(), get()) }
 

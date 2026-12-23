@@ -2,17 +2,13 @@
 
 package eu.kanade.tachiyomi.data.database.models.manga
 
-class ChapterImpl : Chapter {
+import eu.kanade.tachiyomi.source.model.SChapterImpl
+
+class ChapterImpl : SChapterImpl(), Chapter {
 
     override var id: Long? = null
 
     override var manga_id: Long? = null
-
-    override lateinit var url: String
-
-    override lateinit var name: String
-
-    override var scanlator: String? = null
 
     override var read: Boolean = false
 
@@ -21,10 +17,6 @@ class ChapterImpl : Chapter {
     override var last_page_read: Int = 0
 
     override var date_fetch: Long = 0
-
-    override var date_upload: Long = 0
-
-    override var chapter_number: Float = 0f
 
     override var source_order: Int = 0
 

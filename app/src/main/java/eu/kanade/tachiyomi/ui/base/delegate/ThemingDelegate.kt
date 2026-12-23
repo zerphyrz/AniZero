@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.base.delegate
 
 import android.app.Activity
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.tachiyomi.R
@@ -23,11 +25,26 @@ interface ThemingDelegate {
 class ThemingDelegateImpl : ThemingDelegate {
     override fun applyAppTheme(activity: Activity) {
         val uiPreferences = Injekt.get<UiPreferences>()
+        val appTheme = uiPreferences.appTheme().get()
         ThemingDelegate.getThemeResIds(
-            uiPreferences.appTheme().get(),
+            appTheme,
             uiPreferences.themeDarkAmoled().get(),
         )
             .forEach(activity::setTheme)
+
+        // Colors of the few remaining views, Compose generates its own scheme.
+        // Does nothing on devices that don't support dynamic colors.
+        if (appTheme == AppTheme.CUSTOM) {
+            DynamicColors.applyToActivityIfAvailable(
+                activity,
+                DynamicColorsOptions.Builder()
+                    .setContentBasedSource(uiPreferences.customThemeColor().get())
+                    .build(),
+            )
+            if (uiPreferences.themeDarkAmoled().get()) {
+                activity.theme.applyStyle(R.style.ThemeOverlay_Tachiyomi_Amoled, true)
+            }
+        }
     }
 }
 

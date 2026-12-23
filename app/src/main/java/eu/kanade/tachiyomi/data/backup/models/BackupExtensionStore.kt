@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 import mihon.domain.extension.anime.model.AnimeExtensionStore
+import mihon.domain.extension.manga.model.MangaExtensionStore
 
 @Serializable
 class BackupExtensionStore(
@@ -17,6 +18,19 @@ class BackupExtensionStore(
 )
 
 val backupAnimeExtensionStoreMapper = { store: AnimeExtensionStore ->
+    BackupExtensionStore(
+        indexUrl = store.indexUrl,
+        name = store.name,
+        badgeLabel = store.badgeLabel,
+        signingKey = store.signingKey,
+        contactWebsite = store.contact.website,
+        contactDiscord = store.contact.discord,
+        isLegacy = store.isLegacy,
+        extensionListUrl = store.extensionListUrl,
+    )
+}
+
+val backupMangaExtensionStoreMapper = { store: MangaExtensionStore ->
     BackupExtensionStore(
         indexUrl = store.indexUrl,
         name = store.name,

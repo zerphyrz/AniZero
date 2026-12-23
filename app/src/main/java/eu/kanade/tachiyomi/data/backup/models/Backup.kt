@@ -18,7 +18,7 @@ data class LegacyBackup(
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
     @ProtoNumber(106) var backupExtensions: List<BackupExtension> = emptyList(),
     @ProtoNumber(107) var backupAnimeExtensionStores: List<BackupExtensionStore> = emptyList(),
-    @ProtoNumber(108) var backupMangaExtensionRepo: List<BackupExtensionRepos> = emptyList(),
+    @ProtoNumber(108) var backupMangaExtensionStores: List<BackupExtensionStore> = emptyList(),
     @ProtoNumber(109) var backupCustomButton: List<BackupCustomButtons> = emptyList(),
 ) {
     fun toBackup(): Backup {
@@ -28,7 +28,7 @@ data class LegacyBackup(
             backupSources = backupSources,
             backupPreferences = backupPreferences,
             backupSourcePreferences = backupSourcePreferences,
-            backupMangaExtensionRepo = backupMangaExtensionRepo,
+            backupMangaExtensionStores = backupMangaExtensionStores,
 
             isLegacy = false, // Only used for detection
             backupAnime = backupAnime,
@@ -49,7 +49,7 @@ data class Backup(
     @ProtoNumber(101) var backupSources: List<BackupSource> = emptyList(),
     @ProtoNumber(104) var backupPreferences: List<BackupPreference> = emptyList(),
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
-    @ProtoNumber(106) var backupMangaExtensionRepo: List<BackupExtensionRepos> = emptyList(),
+    @ProtoNumber(106) var backupMangaExtensionStores: List<BackupExtensionStore> = emptyList(),
 
     // Aniyomi specific values
     @ProtoNumber(500) val isLegacy: Boolean = true,

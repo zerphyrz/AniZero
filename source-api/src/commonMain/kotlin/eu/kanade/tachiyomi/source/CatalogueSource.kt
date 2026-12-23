@@ -5,17 +5,12 @@ import eu.kanade.tachiyomi.source.model.MangasPage
 import rx.Observable
 import tachiyomi.core.common.util.lang.awaitSingle
 
-interface CatalogueSource : MangaSource {
+interface CatalogueSource : Source {
 
     /**
      * An ISO 639-1 compliant language code (two letters in lower case).
      */
     override val lang: String
-
-    /**
-     * Whether the source has support for latest updates.
-     */
-    val supportsLatest: Boolean
 
     /**
      * Get a page with a list of manga.

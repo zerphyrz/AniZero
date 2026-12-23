@@ -7,6 +7,7 @@ import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import java.time.format.DateTimeFormatter
@@ -28,6 +29,17 @@ class UiPreferences(
         },
     )
 
+    /**
+     * Seed color (ARGB) used to generate [AppTheme.CUSTOM]
+     */
+    fun customThemeColor() = preferenceStore.getInt("pref_custom_theme_color", DEFAULT_CUSTOM_THEME_COLOR)
+
+    /**
+     * Changes every time a custom app icon is saved, 0 when there's none.
+     * The image itself isn't part of backups so this isn't either.
+     */
+    fun customAppIconVersion() = preferenceStore.getLong(Preference.appStateKey("custom_app_icon_version"), 0L)
+
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
     fun relativeTime() = preferenceStore.getBoolean("relative_time_v2", true)
@@ -41,6 +53,8 @@ class UiPreferences(
     fun navStyle() = preferenceStore.getEnum("bottom_rail_nav_style", NavStyle.MOVE_HISTORY_TO_MORE)
 
     companion object {
+        const val DEFAULT_CUSTOM_THEME_COLOR = 0xFF7C5CFF.toInt()
+
         fun dateFormat(format: String): DateTimeFormatter = when (format) {
             "" -> DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
             else -> DateTimeFormatter.ofPattern(format, Locale.getDefault())

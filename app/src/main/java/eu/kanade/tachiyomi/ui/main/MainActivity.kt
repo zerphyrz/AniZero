@@ -66,7 +66,7 @@ import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
-import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
+import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
@@ -553,10 +553,10 @@ class MainActivity : BaseActivity() {
                         navigator.push(AnimeExtensionStoresScreen(repoUrl))
                     }
                 } // Deep link to add extension repo
-                else if (intent.scheme == "tachiyomi" && intent.data?.host == "add-repo") {
+                else if (intent.isAddMangaExtensionStoreIntent()) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
                         navigator.popUntilRoot()
-                        navigator.push(MangaExtensionReposScreen(repoUrl))
+                        navigator.push(MangaExtensionStoresScreen(repoUrl))
                     }
                 }
                 null
@@ -585,6 +585,10 @@ class MainActivity : BaseActivity() {
 
     private fun Intent.isAddAnimeExtensionStoreIntent(): Boolean {
         return scheme == "aniyomi" && (data?.host == "add-repo" || data?.host == "extension-store")
+    }
+
+    private fun Intent.isAddMangaExtensionStoreIntent(): Boolean {
+        return scheme == "tachiyomi" && (data?.host == "add-repo" || data?.host == "extension-store")
     }
 
     companion object {

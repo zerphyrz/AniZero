@@ -17,10 +17,10 @@ android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "xyz.jmir.tachiyomi.mi"
+        applicationId = "app.anizero"
 
-        versionCode = 132
-        versionName = "0.18.2.1"
+        versionCode = 133
+        versionName = "1.0.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -42,6 +42,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Set by CI when a signing key is configured, see README.md
+    val releaseKeystore = System.getenv("ANIZERO_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    if (releaseKeystore != null) {
+        signingConfigs.create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("ANIZERO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANIZERO_KEY_ALIAS")
+            keyPassword = System.getenv("ANIZERO_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         val debug by getting {
             applicationIdSuffix = ".dev"
@@ -51,6 +62,9 @@ android {
         val release by getting {
             isMinifyEnabled = Config.enableCodeShrink
             isShrinkResources = Config.enableCodeShrink
+
+            // Fall back to the debug key so that the APK can always be installed
+            signingConfig = signingConfigs.findByName("release") ?: debug.signingConfig
 
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
 
@@ -86,8 +100,13 @@ android {
     }
 
     sourceSets {
-        getByName("preview").res.srcDirs("src/debug/res")
-        getByName("benchmark").res.srcDirs("src/debug/res")
+        // Drop an app_icon image in this folder to replace the launcher icon, see README.md
+        val customIconRes = file("src/customIcon/res")
+        if (customIconRes.resolve("drawable-nodpi").list().orEmpty().any { it.startsWith("app_icon.") }) {
+            listOf("debug", "release", "preview", "benchmark").forEach {
+                getByName(it).res.srcDir(customIconRes)
+            }
+        }
     }
 
     splits {

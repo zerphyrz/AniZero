@@ -35,7 +35,7 @@
     <string name="also_set_chapter_settings_for_library">Also apply to all manga in my library</string>
     <string name="dialog_with_checkbox_reset">Reset all chapters for this manga</string>
     <string name="download_insufficient_space">Couldn\'t download due to low storage space</string>
-    <string name="download_queue_size_warning">Warning: large bulk downloads may lead to sources becoming slower and/or blocking Aniyomi. Tap to learn more.</string>
+    <string name="download_queue_size_warning">Warning: large bulk downloads may lead to sources becoming slower and/or blocking AniZero. Tap to learn more.</string>
     <string name="pref_invalidate_download_cache_summary">Force app to recheck downloaded chapters and episodes</string>
     <!-- Player settings -->
     <string name="label_player_settings">Player settings</string>
@@ -592,7 +592,7 @@
     <string name="unseen">Unseen</string>
     <string name="label_manga_extension_repos">Manga extension repos</string>
     <string name="label_anime_extension_repos">Anime extension repos</string>
-    <string name="onboarding_storage_action_create_folder">Create default Aniyomi folder</string>
+    <string name="onboarding_storage_action_create_folder">Create default AniZero folder</string>
     <string name="download_speed_limit">Chapter download speed limit</string>
     <string name="download_speed_limit_hint">Set to 0 to disable the speed limit.</string>
     <string name="filler">Filler</string>
@@ -612,4 +612,22 @@
     <string name="pref_download_fillermarked_items">Allow downloading of fillermarked episodes</string>
     <string name="show_episode_previews">Episode thumbnails</string>
     <string name="show_episode_summaries">Episode summaries</string>
+
+    <!-- AniZero -->
+    <string name="theme_custom">Custom</string>
+    <string name="pref_custom_theme_color">Custom color</string>
+    <string name="pref_custom_theme_color_summary">%s, tap to change</string>
+    <string name="custom_theme_color_hex">Hex code</string>
+    <string name="custom_theme_color_hue">Hue</string>
+    <string name="custom_theme_color_saturation">Saturation</string>
+    <string name="custom_theme_color_brightness">Brightness</string>
+    <string name="pref_category_app_icon">App icon</string>
+    <string name="pref_custom_app_icon">Use custom image</string>
+    <string name="pref_custom_app_icon_summary">Pick an image to use as the logo inside the app and as a home screen icon</string>
+    <string name="pref_custom_app_icon_add">Add to home screen</string>
+    <string name="pref_custom_app_icon_add_summary">Adds a home screen icon that uses your image. Android doesn\'t let apps replace the icon in the app drawer.</string>
+    <string name="pref_custom_app_icon_reset">Go back to the default icon</string>
+    <string name="custom_app_icon_updated">Icon updated</string>
+    <string name="custom_app_icon_error">Couldn\'t use this image</string>
+    <string name="custom_app_icon_unsupported">Your launcher doesn\'t support adding icons</string>
 </resources>

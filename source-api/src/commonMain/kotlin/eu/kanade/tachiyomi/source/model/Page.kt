@@ -18,6 +18,10 @@ open class Page(
     val number: Int
         get() = index + 1
 
+    // Set by extensions-lib 1.6+ extensions, background music isn't supported by the app
+    @Transient
+    var musicKey: String? = null
+
     @Transient
     private val _statusFlow = MutableStateFlow(State.QUEUE)
 

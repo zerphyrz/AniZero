@@ -10,6 +10,21 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.0.0] - 2026-12-23
+
+First version of AniZero, based on Aniyomi v0.18.2.1.
+
+### Added
+
+- Added support for manga extension stores that use `index.pb`
+- Added support for manga extensions made with extensions-lib 1.6
+- Added a custom theme generated from any color
+- Added an option to use your own image as the app logo and home screen icon
+
+### Changed
+
+- Renamed the app to AniZero, with a new icon and application ID
+
 ## [v0.18.2.1] - 2026-09-14
 
 ### Added

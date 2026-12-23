@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.source
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.util.awaitSingle
 import rx.Observable
 
@@ -23,6 +24,30 @@ interface MangaSource {
 
     val lang: String
         get() = ""
+
+    /**
+     * Get the updated details and/or chapters for a manga.
+     *
+     * This is the only entry point the app uses. Extensions built with extensions-lib 1.6 and newer
+     * override it, for older ones it falls back to [getMangaDetails] and [getChapterList].
+     *
+     * @since extensions-lib 1.6
+     * @param manga the manga to update.
+     * @param chapters the already known chapters of the manga.
+     * @param fetchDetails whether to fetch the manga details.
+     * @param fetchChapters whether to fetch the available chapters.
+     */
+    suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        return SMangaUpdate(
+            manga = { if (fetchDetails) getMangaDetails(manga) else manga },
+            chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+        )
+    }
 
     /**
      * Get the updated details for a manga.
@@ -81,4 +106,18 @@ interface MangaSource {
     )
     fun fetchPageList(chapter: SChapter): Observable<List<Page>> =
         throw IllegalStateException("Not used")
+}
+
+/**
+ * Fetches only the updated details of the [manga].
+ */
+suspend fun MangaSource.fetchMangaDetailsUpdate(manga: SManga): SManga {
+    return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+}
+
+/**
+ * Fetches only the available chapters of the [manga].
+ */
+suspend fun MangaSource.fetchChapterListUpdate(manga: SManga): List<SChapter> {
+    return getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
 }
