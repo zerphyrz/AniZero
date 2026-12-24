@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download.anime.model
 
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.download.anime.ExternalDownloadInfo
 import eu.kanade.tachiyomi.network.ProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,6 +77,11 @@ data class AnimeDownload(
     @Transient
     @Volatile
     var savedBytes: Long = 0
+
+    /** What was handed to an external downloader, kept in the episode folder to find the video later. */
+    @Transient
+    @Volatile
+    var externalInfo: ExternalDownloadInfo? = null
 
     /** Why the last attempt failed, for [State.ERROR]. */
     @Transient

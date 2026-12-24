@@ -638,6 +638,8 @@
     <string name="download_file_missing">The downloaded video file is missing or incomplete</string>
     <string name="torrent_error_no_peers">No peers are sharing this torrent right now</string>
     <string name="torrent_error_invalid">This isn\'t a valid torrent</string>
+    <string name="downloaded_video">Downloaded video</string>
+    <string name="stream_torrent">Stream the torrent</string>
     <string name="action_update_info">Update</string>
     <string name="action_reset_info">Undo update</string>
     <string name="reset_info_confirm">Show the original title, cover, description and names again? Downloads aren\'t affected.</string>

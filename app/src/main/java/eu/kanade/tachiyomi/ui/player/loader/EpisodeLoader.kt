@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.torrent.service.TorrentServerController
+import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import kotlinx.coroutines.CancellationException
 import tachiyomi.domain.entries.anime.model.Anime
@@ -33,7 +35,10 @@ class EpisodeLoader {
         suspend fun getHosters(episode: Episode, anime: Anime, source: AnimeSource): List<Hoster> {
             val isDownloaded = isDownload(episode, anime)
             return when {
-                isDownloaded -> getHostersOnDownloaded(episode, anime, source)
+                // The video may be gone, or saved by an external downloader where it can't be found
+                isDownloaded -> getHostersOnDownloaded(episode, anime, source).ifEmpty {
+                    if (source is AnimeHttpSource) getHostersOnHttp(episode, source) else emptyList()
+                }
                 source is AnimeHttpSource -> getHostersOnHttp(episode, source)
                 source is LocalAnimeSource -> getHostersOnLocal(episode)
                 else -> error("source not supported")
@@ -84,6 +89,10 @@ class EpisodeLoader {
          * @param source the online source of the episode.
          */
         private suspend fun getHostersOnHttp(episode: Episode, source: AnimeHttpSource): List<Hoster> {
+            // Torrent extensions ask the torrent server what's in a torrent, so it has to be on
+            if (runCatching { source.isSourceForTorrents() }.getOrDefault(false)) {
+                TorrentServerController.ensureRunning()
+            }
             // TODO(1.6): Remove else block when dropping support for ext lib <1.6
             return if (checkHasHosters(source)) {
                 source.getHosterList(episode.toSEpisode())
@@ -109,8 +118,7 @@ class EpisodeLoader {
         ): List<Hoster> {
             val downloadManager: AnimeDownloadManager = Injekt.get()
             return try {
-                val video = downloadManager.buildVideo(source, anime, episode)
-                listOf(video).toHosterList()
+                downloadManager.buildHosters(source, anime, episode)
             } catch (e: Throwable) {
                 emptyList()
             }

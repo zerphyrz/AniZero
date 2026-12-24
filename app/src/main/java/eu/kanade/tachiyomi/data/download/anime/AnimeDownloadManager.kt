@@ -1,10 +1,14 @@
 package eu.kanade.tachiyomi.data.download.anime
 
 import android.content.Context
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.Hoster.Companion.toHosterList
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.util.size
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.moveTo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -15,7 +19,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
+import mihon.core.common.extensions.EMPTY
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
@@ -166,30 +172,81 @@ class AnimeDownloadManager(
     }
 
     /**
-     * Builds the page list of a downloaded episode.
+     * Returns the videos of a downloaded episode: the saved video, and the torrent it came from when an
+     * external downloader got it, to stream when the saved video doesn't play or can't be found.
      *
-     * @param source the source of the episode.
-     * @param anime the anime of the episode.
-     * @param episode the downloaded episode.
-     * @return an observable containing the list of pages from the episode.
+     * External downloaders like 1DM+ save the video wherever they're set to, often in the local anime
+     * folder, and torrents under the torrent's own name, which leaves the episode folder empty. The
+     * video is then looked for there.
      */
-    fun buildVideo(source: AnimeSource, anime: Anime, episode: Episode): Video {
+    fun buildHosters(source: AnimeSource, anime: Anime, episode: Episode): List<Hoster> {
         val episodeDir =
             provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source)
-        val files = episodeDir?.listFiles().orEmpty()
-            .filter { "video" in it.type.orEmpty() }
+        val savedFile = episodeDir?.listFiles().orEmpty()
+            .firstOrNull { "video" in it.type.orEmpty() }
+        val external = ExternalDownloadInfo.read(episodeDir)
+        val file = savedFile ?: findExternalDownload(source, anime, episode, episodeDir, external)
 
-        if (files.isEmpty()) {
+        val hosters = buildList {
+            if (file != null) {
+                val video = Video(
+                    videoUrl = file.uri.toString(),
+                    videoTitle = "download: " + file.uri.toString(),
+                    preferred = true,
+                    initialized = true,
+                ).apply { status = Video.State.READY }
+                add(hoster(context.stringResource(AYMR.strings.downloaded_video), video))
+            }
+            val torrent = external?.torrent
+            if (torrent != null) {
+                val video = Video(
+                    videoUrl = torrent.url,
+                    videoTitle = external?.names?.firstOrNull() ?: anime.title,
+                )
+                add(hoster(context.stringResource(AYMR.strings.stream_torrent), video))
+            }
+        }
+        if (hosters.isEmpty()) {
             throw Exception(context.stringResource(AYMR.strings.video_list_empty_error))
         }
+        // A single one is shown like the videos of an online episode
+        return hosters.singleOrNull()?.videoList?.toHosterList() ?: hosters
+    }
 
-        val file = files[0]
+    private fun hoster(name: String, video: Video) =
+        Hoster(hosterUrl = "", hosterName = name, videoList = listOf(video), memo = JsonObject.EMPTY)
 
-        return Video(
-            videoUrl = file.uri.toString(),
-            videoTitle = "download: " + file.uri.toString(),
-            initialized = true,
-        ).apply { status = Video.State.READY }
+    private fun findExternalDownload(
+        source: AnimeSource,
+        anime: Anime,
+        episode: Episode,
+        episodeDir: UniFile?,
+        external: ExternalDownloadInfo?,
+    ): UniFile? {
+        // Episodes downloaded before this was saved can only be found by the anime's name, so only
+        // folders that are empty but for the .nomedia file are looked for
+        if (episodeDir == null) return null
+        if (external == null && episodeDir.listFiles().orEmpty().any { it.name != ".nomedia" }) return null
+
+        val keys = ExternalDownloadMatcher.keys(
+            fromDownload = listOfNotNull(external?.infoHash) + external?.names.orEmpty(),
+            fromEntry = listOf(
+                DiskUtil.buildValidFilename("${anime.title} - ${episode.name}"),
+                anime.title,
+            ),
+        )
+        val folders = listOfNotNull(
+            storageManager.getLocalAnimeSourceDirectory(),
+            episodeDir.parentFile,
+            storageManager.getDownloadsDirectory()?.parentFile,
+            storageManager.getDownloadsDirectory(),
+        ) + ExternalDownloadFinder.publicFolders()
+        return try {
+            ExternalDownloadFinder.find(folders, keys, episode.episodeNumber.takeIf { it >= 0 })
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Couldn't look for the external download of ${episode.name}" }
+            null
+        }
     }
 
     /**

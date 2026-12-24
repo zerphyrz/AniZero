@@ -10,6 +10,17 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.3.1] - 2026-12-24
+
+### Improved
+
+- Torrents can be watched without downloading them, without turning on the torrent server in the settings first. The right file of the torrent is played, not always the first one
+
+### Fixed
+
+- Fixed episodes downloaded with an external downloader like 1DM+ saying "No available videos". These apps save torrents under the torrent's name, in the folder they're set to, like the local anime folder. The video is now found there and played. If it can't be found, the torrent is streamed instead, and "Stream the torrent" can also be picked in the player's list of videos while the download isn't finished
+- Fixed "TorrServer is not running" when watching an episode of a torrent extension
+
 ## [v1.3.0] - 2026-12-24
 
 ### Changed

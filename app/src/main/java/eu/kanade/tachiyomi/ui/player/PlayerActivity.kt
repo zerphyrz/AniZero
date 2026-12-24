@@ -57,7 +57,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
-import aniyomi.core.common.torrent.TorrentPreferences
+import aniyomi.core.common.torrent.TorrentLink
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import com.hippo.unifile.UniFile
@@ -113,6 +113,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class PlayerActivity : BaseActivity() {
@@ -132,7 +133,6 @@ class PlayerActivity : BaseActivity() {
     private val storageManager: StorageManager = Injekt.get()
     private val torrentServerApi: TorrentServerApi = Injekt.get()
     private val torrentServerUtils: TorrentServerUtils = Injekt.get()
-    private val torrentPreferences: TorrentPreferences = Injekt.get()
 
     private var audioFocusRequest: AudioFocusRequestCompat? = null
     private var restoreAudioFocus: () -> Unit = {}
@@ -157,6 +157,9 @@ class PlayerActivity : BaseActivity() {
     }
 
     companion object {
+        /** How long to wait for a peer to send the list of files of a torrent. */
+        private val TORRENT_FILES_TIMEOUT = 2.minutes
+
         fun newIntent(
             context: Context,
             animeId: Long?,
@@ -1092,16 +1095,21 @@ class PlayerActivity : BaseActivity() {
             "$option=\"$value\""
         }
 
-        if (torrentPreferences.torrServerEnable().get() &&
-            (
-                video.videoUrl.startsWith(torrentServerApi.hostUrl) ||
-                    video.videoUrl.startsWith("magnet") ||
-                    video.videoUrl.endsWith("torrent")
-                )
-        ) {
+        // The player can't open torrents itself, so they always go through the torrent server, which is
+        // started when needed. Nothing has to be turned on in the settings to watch a torrent.
+        val isTorrent = video.videoUrl.startsWith(torrentServerApi.hostUrl) ||
+            video.videoUrl.startsWith("magnet") ||
+            video.videoUrl.endsWith("torrent") ||
+            TorrentLink.parse(video.videoUrl) != null
+        if (isTorrent) {
             launchIO {
-                TorrentServerService.start()
-                torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                try {
+                    TorrentServerService.start()
+                    torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to stream the torrent" }
+                    launchUI { toast(e.message ?: stringResource(AYMR.strings.torrserver_disabled)) }
+                }
             }
         } else {
             launchIO {
@@ -1173,19 +1181,22 @@ class PlayerActivity : BaseActivity() {
             return
         }
 
-        // check if link is from magnet, in that check if index is present
-        if (videoUrl.startsWith("magnet")) {
-            if (videoUrl.contains("index=")) {
-                index = try {
-                    videoUrl.substringAfter("index=").substringBefore("&").toInt()
-                } catch (_: NumberFormatException) {
-                    0
-                }
-            }
-        }
+        // Links to the torrent server stop working when it restarts, so they're turned back into the
+        // torrent they're for. Magnets and links may say which file of the torrent to play.
+        val link = TorrentLink.parse(videoUrl)
+        index = link?.index ?: 0
 
-        val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
-        val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
+        val currentTorrent = torrentServerApi.addTorrent(link?.url ?: videoUrl, title, "", "", false)
+        // The file the title or index names, else the largest one, once a peer sent the list of files
+        val file = currentTorrent.hash?.let { hash ->
+            torrentServerUtils.findTorrentFile(hash, index, title, TORRENT_FILES_TIMEOUT)
+        }
+        val fileId = file?.id
+        val videoTorrentUrl = if (file != null && fileId != null) {
+            torrentServerUtils.getTorrentPlayLink(currentTorrent.copy(fileStats = listOf(file)), fileId)
+        } else {
+            torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
+        }
 
         MPVLib.command(
             arrayOf(

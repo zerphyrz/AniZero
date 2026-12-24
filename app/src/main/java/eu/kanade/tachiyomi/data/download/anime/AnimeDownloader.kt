@@ -417,6 +417,7 @@ class AnimeDownloader(
             cache.addEpisode(episodeDirname, animeDir, download.anime)
 
             DiskUtil.createNoMediaFile(tmpDir, context)
+            download.externalInfo?.write(tmpDir)
 
             download.status = AnimeDownload.State.DOWNLOADED
         } catch (error: Throwable) {
@@ -504,6 +505,12 @@ class AnimeDownloader(
 
                         val betterFileName = DiskUtil.buildValidFilename(
                             "${download.anime.title} - ${download.episode.name}",
+                        )
+                        // External downloaders save where they're set to, under a name of their own for
+                        // torrents. Remember what they got, so the video can be found and played later
+                        download.externalInfo = ExternalDownloadInfo.of(
+                            videoUrl = download.video!!.videoUrl,
+                            names = listOf(betterFileName, download.video!!.videoTitle),
                         )
                         downloadVideoExternal(
                             video = download.video!!,
