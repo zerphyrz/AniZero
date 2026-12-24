@@ -236,10 +236,10 @@ class AnimeDownloadManager(
             ),
         )
         val folders = buildList {
-            storageManager.getLocalAnimeSourceDirectory()?.let(::add)
-            episodeDir.parentFile?.let(::add)
+            storageManager.getLocalAnimeSourceDirectory()?.let { add(it) }
+            episodeDir.parentFile?.let { add(it) }
             storageManager.getDownloadsDirectory()?.let { downloads ->
-                downloads.parentFile?.let(::add)
+                downloads.parentFile?.let { add(it) }
                 add(downloads)
             }
             addAll(ExternalDownloadFinder.publicFolders())
