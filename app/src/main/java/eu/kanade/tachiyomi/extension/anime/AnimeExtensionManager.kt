@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionInstaller
 import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +22,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
@@ -75,7 +80,8 @@ class AnimeExtensionManager(
     val untrustedExtensionsFlow = untrustedExtensionsMapFlow.mapExtensions(scope)
 
     init {
-        initAnimeExtensions()
+        // Takes a while with many extensions, the app shouldn't wait for it when it's opened
+        scope.launch(Dispatchers.IO) { initAnimeExtensions() }
         AnimeExtensionInstallReceiver(AnimeInstallationListener()).register(context)
     }
 
@@ -127,17 +133,22 @@ class AnimeExtensionManager(
     /**
      * Loads and registers the installed animeextensions.
      */
-    private fun initAnimeExtensions() {
+    private suspend fun initAnimeExtensions() {
         val animeextensions = AnimeExtensionLoader.loadExtensions(context)
 
-        installedExtensionsMapFlow.value = animeextensions
+        val installed = animeextensions
             .filterIsInstance<AnimeLoadResult.Success>()
             .associate { it.extension.pkgName to it.extension }
-
-        untrustedExtensionsMapFlow.value = animeextensions
+        val untrusted = animeextensions
             .filterIsInstance<AnimeLoadResult.Untrusted>()
             .associate { it.extension.pkgName to it.extension }
 
+        // Newer if one was installed in the meantime
+        installedExtensionsMapFlow.update { installed + it }
+        untrustedExtensionsMapFlow.update { untrusted + it }
+
+        // Whoever waits for the initialization expects to find them there
+        installedExtensionsFlow.first { it.size == installedExtensionsMapFlow.value.size }
         _isInitialized.value = true
     }
 
@@ -155,6 +166,7 @@ class AnimeExtensionManager(
 
         enableAdditionalSubLanguages(extensions)
 
+        isInitialized.first { it }
         availableExtensionsMapFlow.value = extensions.associateBy { it.pkgName }
         updatedInstalledAnimeExtensionsStatuses(extensions)
         setupAvailableAnimeExtensionsSourcesDataMap(extensions)
@@ -392,6 +404,8 @@ class AnimeExtensionManager(
     private fun <T : AnimeExtension> StateFlow<Map<String, T>>.mapExtensions(
         scope: CoroutineScope,
     ): StateFlow<List<T>> {
-        return map { it.values.toList() }.stateIn(scope, SharingStarted.Lazily, value.values.toList())
+        return map { it.values.toList() }
+            // Not on the default dispatcher, its few threads may all be waiting for this
+            .stateIn(scope + Dispatchers.IO, SharingStarted.Lazily, value.values.toList())
     }
 }

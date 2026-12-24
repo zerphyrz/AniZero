@@ -58,6 +58,7 @@ class MangaDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
             applicationContext.activeNetworkState(),
             downloadPreferences.downloadOnlyOverWifi().get(),
         )
+        downloadManager.awaitQueueRestored()
         var active = networkCheck && downloadManager.downloaderStart()
 
         if (!active) {

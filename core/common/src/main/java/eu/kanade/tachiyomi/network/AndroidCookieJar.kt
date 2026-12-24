@@ -1,13 +1,41 @@
 package eu.kanade.tachiyomi.network
 
+import android.os.Handler
+import android.os.Looper
 import android.webkit.CookieManager
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class AndroidCookieJar : CookieJar {
 
-    private val manager = CookieManager.getInstance()
+    // This loads the WebView, which takes too long to do it before the app is shown.
+    // There's no lock, as the main thread may need this while another one waits for it.
+    private val manager by lazy(LazyThreadSafetyMode.PUBLICATION) { getCookieManager() }
+
+    /**
+     * Some devices crash when the WebView is loaded in the background (https://crbug.com/1279562), so
+     * that's always done by the main thread.
+     */
+    private fun getCookieManager(): CookieManager {
+        val mainLooper = Looper.getMainLooper()
+        if (Looper.myLooper() != mainLooper) {
+            val loaded = CountDownLatch(1)
+            Handler(mainLooper).post {
+                try {
+                    CookieManager.getInstance()
+                } catch (_: Exception) {
+                    // Thrown again below, for the request that needs it
+                } finally {
+                    loaded.countDown()
+                }
+            }
+            loaded.await(LOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+        return CookieManager.getInstance()
+    }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val urlString = url.toString()
@@ -52,3 +80,5 @@ class AndroidCookieJar : CookieJar {
         manager.removeAllCookies {}
     }
 }
+
+private const val LOAD_TIMEOUT_SECONDS = 10L

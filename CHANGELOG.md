@@ -10,6 +10,26 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.3.0] - 2026-12-24
+
+### Changed
+
+- New app icon, also used for notifications, themed icons and the logo in the app
+- The app opens right away instead of showing a launch screen. Android 12 and newer always show a window until an app has drawn something, that one is now empty and has the color of the theme
+
+### Improved
+
+- Torrent downloads get pieces from all peers at once and in any order, instead of waiting for the ones that come next in the video. The torrent server is still used for watching without downloading, with a proxy, and when there isn't enough space
+- Replaced the dead trackers in the default list with working ones
+- Extensions, download folders and the WebView are loaded in the background or later, not before the app is shown
+- Extension updates are checked at most every 6 hours when the app is opened, not every time
+
+### Fixed
+
+- Fixed extensions being loaded a second time by the update check whenever the app was opened
+- Fixed the anime or manga download queue sometimes being lost when the app was closed
+- Fixed a second folder being created when two episodes of an anime start downloading at once
+
 ## [v1.2.0] - 2026-12-23
 
 ### Added

@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionInstaller
 import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +22,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
@@ -72,7 +77,8 @@ class MangaExtensionManager(
     val untrustedExtensionsFlow = untrustedExtensionsMapFlow.mapExtensions(scope)
 
     init {
-        initExtensions()
+        // Takes a while with many extensions, the app shouldn't wait for it when it's opened
+        scope.launch(Dispatchers.IO) { initExtensions() }
         MangaExtensionInstallReceiver(InstallationListener()).register(context)
     }
 
@@ -122,17 +128,22 @@ class MangaExtensionManager(
     /**
      * Loads and registers the installed extensions.
      */
-    private fun initExtensions() {
+    private suspend fun initExtensions() {
         val extensions = MangaExtensionLoader.loadMangaExtensions(context)
 
-        installedExtensionsMapFlow.value = extensions
+        val installed = extensions
             .filterIsInstance<MangaLoadResult.Success>()
             .associate { it.extension.pkgName to it.extension }
-
-        untrustedExtensionsMapFlow.value = extensions
+        val untrusted = extensions
             .filterIsInstance<MangaLoadResult.Untrusted>()
             .associate { it.extension.pkgName to it.extension }
 
+        // Newer if one was installed in the meantime
+        installedExtensionsMapFlow.update { installed + it }
+        untrustedExtensionsMapFlow.update { untrusted + it }
+
+        // Whoever waits for the initialization expects to find them there
+        installedExtensionsFlow.first { it.size == installedExtensionsMapFlow.value.size }
         _isInitialized.value = true
     }
 
@@ -150,6 +161,7 @@ class MangaExtensionManager(
 
         enableAdditionalSubLanguages(extensions)
 
+        isInitialized.first { it }
         availableExtensionsMapFlow.value = extensions.associateBy { it.pkgName }
         updatedInstalledExtensionsStatuses(extensions)
         setupAvailableExtensionsSourcesDataMap(extensions)
@@ -387,6 +399,8 @@ class MangaExtensionManager(
     private fun <T : MangaExtension> StateFlow<Map<String, T>>.mapExtensions(
         scope: CoroutineScope,
     ): StateFlow<List<T>> {
-        return map { it.values.toList() }.stateIn(scope, SharingStarted.Lazily, value.values.toList())
+        return map { it.values.toList() }
+            // Not on the default dispatcher, its few threads may all be waiting for this
+            .stateIn(scope + Dispatchers.IO, SharingStarted.Lazily, value.values.toList())
     }
 }

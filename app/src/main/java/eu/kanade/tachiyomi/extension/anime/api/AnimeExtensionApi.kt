@@ -4,8 +4,7 @@ import android.content.Context
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
-import eu.kanade.tachiyomi.extension.anime.model.AnimeLoadResult
-import eu.kanade.tachiyomi.extension.anime.util.AnimeExtensionLoader
+import kotlinx.coroutines.flow.first
 import mihon.domain.extension.anime.interactor.UpdateAnimeExtensionStores
 import mihon.domain.extension.anime.repository.AnimeExtensionStoreRepository
 import tachiyomi.core.common.preference.Preference
@@ -14,6 +13,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.injectLazy
 import java.time.Instant
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 
 internal class AnimeExtensionApi {
 
@@ -35,12 +35,9 @@ internal class AnimeExtensionApi {
         context: Context,
         fromAvailableExtensionList: Boolean = false,
     ): List<AnimeExtension.Installed>? {
-        // Limit checks to once a day at most
-        if (fromAvailableExtensionList &&
-            Instant.now().toEpochMilli() < lastExtCheck.get() + 1.days.inWholeMilliseconds
-        ) {
-            return null
-        }
+        // This downloads the lists of all repos, which isn't needed every time the app is opened
+        val interval = if (fromAvailableExtensionList) 1.days else 6.hours
+        if (Instant.now().toEpochMilli() < lastExtCheck.get() + interval.inWholeMilliseconds) return null
 
         // Update extension repo details
         updateExtensionStores()
@@ -51,9 +48,8 @@ internal class AnimeExtensionApi {
             findExtensions().also { lastExtCheck.set(Instant.now().toEpochMilli()) }
         }
 
-        val installedExtensions = AnimeExtensionLoader.loadExtensions(context)
-            .filterIsInstance<AnimeLoadResult.Success>()
-            .map { it.extension }
+        animeExtensionManager.isInitialized.first { it }
+        val installedExtensions = animeExtensionManager.installedExtensionsFlow.value
 
         val extensionsWithUpdate = mutableListOf<AnimeExtension.Installed>()
         for (installedExt in installedExtensions) {

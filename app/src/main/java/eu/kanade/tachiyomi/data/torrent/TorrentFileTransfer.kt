@@ -129,4 +129,4 @@ class TorrentFileTransfer(
 }
 
 /** No peer sent anything for a long time. */
-class TorrentStalledException(cause: Throwable) : IOException("No peers are sending this torrent", cause)
+class TorrentStalledException(cause: Throwable?) : IOException("No peers are sending this torrent", cause)

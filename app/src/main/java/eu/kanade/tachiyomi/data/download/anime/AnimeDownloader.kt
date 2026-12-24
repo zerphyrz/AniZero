@@ -6,7 +6,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.core.net.toUri
+import aniyomi.core.common.torrent.ProxyMode
+import aniyomi.core.common.torrent.TorrentFileIndex
+import aniyomi.core.common.torrent.TorrentFileSelector
 import aniyomi.core.common.torrent.TorrentLink
+import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import aniyomi.core.common.torrent.model.Torrent
@@ -25,7 +29,10 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
+import eu.kanade.tachiyomi.data.torrent.InvalidTorrentException
+import eu.kanade.tachiyomi.data.torrent.TorrentDownloadEngine
 import eu.kanade.tachiyomi.data.torrent.TorrentFileTransfer
+import eu.kanade.tachiyomi.data.torrent.TorrentSpaceException
 import eu.kanade.tachiyomi.data.torrent.TorrentStalledException
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerController
 import eu.kanade.tachiyomi.network.GET
@@ -39,12 +46,14 @@ import eu.kanade.tachiyomi.util.storage.toFFmpegString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -96,6 +105,8 @@ class AnimeDownloader(
     private val sourceManager: AnimeSourceManager = Injekt.get(),
     private val torrentServerApi: TorrentServerApi = Injekt.get(),
     private val torrentServerUtils: TorrentServerUtils = Injekt.get(),
+    private val torrentEngine: TorrentDownloadEngine = Injekt.get(),
+    private val torrentPreferences: TorrentPreferences = Injekt.get(),
 ) {
     /**
      * Store for persisting downloads across restarts.
@@ -123,6 +134,9 @@ class AnimeDownloader(
      */
     private var downloaderJob: Job? = null
 
+    /** Completed when the queue has the downloads that were left when the app was closed. */
+    val isRestored = CompletableDeferred<Unit>()
+
     /**
      * Preference for user's choice of external downloader
      */
@@ -136,8 +150,9 @@ class AnimeDownloader(
 
     init {
         scope.launch {
-            val episodes = async { store.restore() }
-            addAllToQueue(episodes.await())
+            // Waits for the sources
+            addAllToQueue(store.restore())
+            isRestored.complete(Unit)
         }
     }
 
@@ -201,6 +216,7 @@ class AnimeDownloader(
 
         internalClearQueue()
         notifier.dismissProgress()
+        cleanUpTorrents()
     }
 
     /**
@@ -529,7 +545,7 @@ class AnimeDownloader(
         var connections = preferences.connectionsPerDownload().get()
         return flow {
             if (isTorrent(download.video)) {
-                emit(TorrentServerController.use { torrentDownload(download, tmpDir, filename) })
+                emit(torrentDownload(download, tmpDir, filename))
                 return@flow
             }
 
@@ -577,6 +593,93 @@ class AnimeDownloader(
         val video = download.video!!
         val link = TorrentLink.parse(video.videoUrl)!!
         download.isTorrent = true
+
+        // Only the server can use the proxy
+        if (torrentPreferences.torrServerProxyMode().get() == ProxyMode.None && TorrentDownloadEngine.isAvailable) {
+            try {
+                return engineDownload(download, link, tmpDir, filename)
+            } catch (_: TorrentSpaceException) {
+                logcat(LogPriority.WARN) { "Not enough space to copy the video, saving it while it's downloaded" }
+            } catch (_: TorrentStalledException) {
+                throw NoPeersException(context.stringResource(AYMR.strings.torrent_error_no_peers))
+            } catch (_: InvalidTorrentException) {
+                throw IOException(context.stringResource(AYMR.strings.torrent_error_invalid))
+            } finally {
+                download.bytesPerSecond = 0
+                download.peers = 0
+            }
+        }
+        return TorrentServerController.use { serverDownload(download, link, tmpDir, filename) }
+    }
+
+    private suspend fun engineDownload(
+        download: AnimeDownload,
+        link: TorrentLink,
+        tmpDir: UniFile,
+        filename: String,
+    ): UniFile {
+        val video = download.video!!
+        val source = if (link.isFile) {
+            // With the source's client, as its website may need the app's cookies
+            val request = GET(link.url, video.headers ?: download.source.headers)
+            download.source.client.newCall(request).awaitSuccess().use {
+                TorrentDownloadEngine.Source.TorrentFile(it.body.bytes())
+            }
+        } else {
+            TorrentDownloadEngine.Source.Magnet(link.url)
+        }
+
+        torrentEngine.cleanUp(queueState.value.mapTo(mutableSetOf()) { it.episode.id })
+
+        val partialName = "$filename.part.tmp"
+        torrentEngine.download(
+            id = download.episode.id,
+            source = source,
+            trackers = torrentPreferences.trackers(),
+            select = { TorrentFileSelector.select(it, TorrentFileIndex.ServerId(link.index), video.videoTitle) },
+            onProgress = {
+                download.savedBytes = it.saved
+                download.peers = it.peers
+                download.bytesPerSecond = it.bytesPerSecond
+                if (it.length > 0) download.update(it.saved, it.length, false)
+            },
+            onDownloaded = { file ->
+                download.bytesPerSecond = 0
+                tmpDir.findFile(partialName)?.delete()
+                val partial = tmpDir.createFile(partialName) ?: throw IOException("Failed to create $partialName")
+                file.inputStream().use { input ->
+                    partial.openOutputStream().use { output ->
+                        val buffer = ByteArray(COPY_BUFFER_SIZE)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                if (partial.length() != file.length()) {
+                    partial.delete()
+                    throw IOException("Failed to save the whole video")
+                }
+                if (!partial.renameTo("$filename.mkv")) throw IOException("Failed to save $filename.mkv")
+                tmpDir.listFiles()?.filter { it.extension == "tmp" }?.forEach { it.delete() }
+            },
+        )
+        return tmpDir.findFile("$filename.mkv") ?: throw IOException("Failed to save $filename.mkv")
+    }
+
+    /**
+     * Saves the video while the torrent server sends it from start to end. Slower than [engineDownload],
+     * but it needs no space for a second copy.
+     */
+    private suspend fun serverDownload(
+        download: AnimeDownload,
+        link: TorrentLink,
+        tmpDir: UniFile,
+        filename: String,
+    ): UniFile {
+        val video = download.video!!
 
         suspend fun addTorrent(): Torrent {
             if (link.isFile) {
@@ -1042,6 +1145,16 @@ class AnimeDownloader(
             }
             queue - downloads.toSet()
         }
+        cleanUpTorrents()
+    }
+
+    /** Deletes what was saved of torrents that aren't in the queue anymore. */
+    private fun cleanUpTorrents() {
+        scope.launch {
+            // Cancelled downloads have to stop first
+            delay(TORRENT_CLEAN_UP_DELAY_MS)
+            torrentEngine.cleanUp(queueState.value.mapTo(mutableSetOf()) { it.episode.id })
+        }
     }
 
     fun removeFromQueue(episodes: List<Episode>) {
@@ -1102,5 +1215,9 @@ private const val MIN_DISK_SPACE = 200L * 1024 * 1024
 private val STALL_TIMEOUT = 3.minutes
 private const val MIN_DURATION_RATIO = 0.9f
 private const val SPEED_INTERVAL_MS = 1000L
+
+private const val TORRENT_CLEAN_UP_DELAY_MS = 5000L
+
+private const val COPY_BUFFER_SIZE = 1024 * 1024
 
 private class NoPeersException(message: String) : IOException(message)

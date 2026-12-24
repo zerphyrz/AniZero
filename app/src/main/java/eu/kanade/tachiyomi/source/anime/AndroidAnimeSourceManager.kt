@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.source.anime
 
 import android.content.Context
+import android.os.Looper
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -13,9 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.domain.source.anime.repository.AnimeStubSourceRepository
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -24,6 +27,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
 
 class AndroidAnimeSourceManager(
     private val context: Context,
@@ -46,6 +50,7 @@ class AndroidAnimeSourceManager(
 
     init {
         scope.launch {
+            extensionManager.isInitialized.first { it }
             extensionManager.installedExtensionsFlow
                 .collectLatest { extensions ->
                     val mutableMap = ConcurrentHashMap<Long, AnimeSource>(
@@ -82,20 +87,32 @@ class AndroidAnimeSourceManager(
         }
     }
 
+    /**
+     * The extensions are loaded in the background when the app is started. Everything that works in the
+     * background as well, like downloads and library updates, waits for them. The screens show their
+     * content without the sources until then, or wait for [isInitialized].
+     */
+    private fun loadedSources(): Map<Long, AnimeSource> {
+        if (!_isInitialized.value && Looper.myLooper() != Looper.getMainLooper()) {
+            runBlocking { withTimeoutOrNull(LOAD_TIMEOUT) { isInitialized.first { it } } }
+        }
+        return sourcesMapFlow.value
+    }
+
     override fun get(sourceKey: Long): AnimeSource? {
-        return sourcesMapFlow.value[sourceKey]
+        return loadedSources()[sourceKey]
     }
 
     override fun getOrStub(sourceKey: Long): AnimeSource {
-        return sourcesMapFlow.value[sourceKey] ?: stubSourcesMap.getOrPut(sourceKey) {
+        return loadedSources()[sourceKey] ?: stubSourcesMap.getOrPut(sourceKey) {
             runBlocking { createStubSource(sourceKey) }
         }
     }
 
-    override fun getAll(): List<AnimeSource> = sourcesMapFlow.value.values.toList()
+    override fun getAll(): List<AnimeSource> = loadedSources().values.toList()
 
     override fun getOnlineSources(): List<AnimeHttpSource> {
-        return sourcesMapFlow.value.values.filterIsInstance<AnimeHttpSource>()
+        return loadedSources().values.filterIsInstance<AnimeHttpSource>()
     }
 
     override fun getStubSources(): List<StubAnimeSource> {
@@ -125,3 +142,5 @@ class AndroidAnimeSourceManager(
         return StubAnimeSource(id = id, lang = "", name = "")
     }
 }
+
+private val LOAD_TIMEOUT = 30.seconds

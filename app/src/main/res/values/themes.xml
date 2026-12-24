@@ -81,6 +81,10 @@
         <item name="switchPreferenceCompatStyle">@style/Widget.Tachiyomi.Switch</item>
         <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
 
+        <!-- Nothing but the background is shown while the app is opened -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">?android:attr/colorBackground</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@drawable/ic_launch_empty</item>
+
         <!-- Preference text appearance -->
         <item name="android:textAppearanceListItem">?attr/textAppearanceBodyLarge</item>
         <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.Tachiyomi.Preference.Secondary</item>
@@ -656,15 +660,19 @@
     <!-- Launch Screen -->
     <!--===============-->
 
-    <!--== Splash Theme ==-->
-    <style name="Theme.Tachiyomi.SplashScreen" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_tachi_splash</item>
-        <item name="windowSplashScreenBackground">@color/splash</item>
-        <item name="postSplashScreenTheme">@style/Theme.Tachiyomi</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
+    <!-- Android 12+ always shows a window until the app has drawn something. It looks like the empty app,
+         these are for when the theme isn't the one the system would pick. See LaunchTheme.kt -->
+    <style name="Theme.Tachiyomi.Launch.Light" parent="Theme.Tachiyomi">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/launch_light</item>
+    </style>
+    <style name="Theme.Tachiyomi.Launch.Dark" parent="Theme.Tachiyomi">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/launch_dark</item>
+    </style>
+    <style name="Theme.Tachiyomi.Launch.Black" parent="Theme.Tachiyomi">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/amoled_background</item>
+    </style>
+    <style name="Theme.Tachiyomi.Launch.Amoled" parent="Theme.Tachiyomi">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/launch_amoled</item>
     </style>
 
 

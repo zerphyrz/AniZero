@@ -35,6 +35,7 @@ class AnimeDownloadProvider(
      * @param animeTitle the title of the anime to query.
      * @param source the source of the anime.
      */
+    @Synchronized // Two episodes that start at once would create the directory twice
     internal fun getAnimeDir(animeTitle: String, source: AnimeSource): UniFile {
         try {
             return downloadsDir!!

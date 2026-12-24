@@ -22,7 +22,11 @@ class StorageManager(
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
-    private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory().get())
+    // Not looked up until it's needed, it's slow and this is created while the app is opened
+    @Volatile
+    private var currentBaseDir = lazy { getBaseDir(storagePreferences.baseStorageDirectory().get()) }
+    private val baseDir: UniFile?
+        get() = currentBaseDir.value
 
     private val _changes: Channel<Unit> = Channel(Channel.UNLIMITED)
     val changes = _changes.receiveAsFlow()
@@ -33,7 +37,7 @@ class StorageManager(
             .drop(1)
             .distinctUntilChanged()
             .onEach { uri ->
-                baseDir = getBaseDir(uri)
+                currentBaseDir = lazyOf(getBaseDir(uri))
                 baseDir?.let { parent ->
                     parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
                     parent.createDirectory(LOCAL_SOURCE_PATH)

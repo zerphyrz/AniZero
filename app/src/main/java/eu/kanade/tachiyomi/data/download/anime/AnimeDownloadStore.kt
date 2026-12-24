@@ -29,7 +29,12 @@ class AnimeDownloadStore(
     /**
      * Preference file where active downloads are stored.
      */
-    private val preferences = context.getSharedPreferences("active_downloads", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences("active_anime_downloads", Context.MODE_PRIVATE)
+
+    /**
+     * Used for both anime and manga before, so one of the queues got lost when the other one was restored.
+     */
+    private val sharedPreferences = context.getSharedPreferences("active_downloads", Context.MODE_PRIVATE)
 
     /**
      * Counter used to keep the queue order.
@@ -91,6 +96,8 @@ class AnimeDownloadStore(
      * Returns the list of downloads to restore. It should be called in a background thread.
      */
     fun restore(): List<AnimeDownload> {
+        moveFromSharedPreferences()
+
         val objs = preferences.all
             .mapNotNull { it.value as? String }
             .mapNotNull { deserialize(it) }
@@ -112,6 +119,13 @@ class AnimeDownloadStore(
         // Clear the store, downloads will be added again immediately.
         clear()
         return downloads
+    }
+
+    private fun moveFromSharedPreferences() {
+        val downloads = sharedPreferences.all.filterValues { it is String && deserialize(it) != null }
+        if (downloads.isEmpty()) return
+        preferences.edit(commit = true) { downloads.forEach { (key, value) -> putString(key, value as String) } }
+        sharedPreferences.edit { downloads.keys.forEach { remove(it) } }
     }
 
     /**

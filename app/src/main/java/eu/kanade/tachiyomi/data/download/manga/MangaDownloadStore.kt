@@ -73,9 +73,9 @@ class MangaDownloadStore(
      * Removes all the downloads from the store.
      */
     fun clear() {
-        preferences.edit {
-            clear()
-        }
+        // The ones of anime were stored here as well, and may not have been moved yet
+        val downloads = preferences.all.filterValues { it is String && deserialize(it) != null }
+        preferences.edit { downloads.keys.forEach { remove(it) } }
     }
 
     /**

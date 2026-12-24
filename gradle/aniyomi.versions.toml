@@ -3,6 +3,7 @@ aniyomi-mpv-lib = "1.18.n"
 arthenica-smartexceptions = "0.2.1"
 constraint-layout = "1.1.0"
 ffmpeg-kit = "1.18"
+libtorrent4j = "2.1.0-39"
 media = "1.7.0"
 nanohttpd = "2.3.1"
 seeker = "1.2.2"
@@ -14,8 +15,16 @@ aniyomi-mpv = { module = "com.github.aniyomiorg:aniyomi-mpv-lib", version.ref = 
 arthenica-smartexceptions = { module = "com.arthenica:smart-exception-java", version.ref = "arthenica-smartexceptions" }
 compose-constraintlayout = { module = "androidx.constraintlayout:constraintlayout-compose", version.ref = "constraint-layout" }
 ffmpeg-kit = { module = "com.github.jmir1:ffmpeg-kit", version.ref = "ffmpeg-kit" }
+libtorrent4j-core = { module = "org.libtorrent4j:libtorrent4j", version.ref = "libtorrent4j" }
+libtorrent4j-arm = { module = "org.libtorrent4j:libtorrent4j-android-arm", version.ref = "libtorrent4j" }
+libtorrent4j-arm64 = { module = "org.libtorrent4j:libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
+libtorrent4j-x86 = { module = "org.libtorrent4j:libtorrent4j-android-x86", version.ref = "libtorrent4j" }
+libtorrent4j-x64 = { module = "org.libtorrent4j:libtorrent4j-android-x86_64", version.ref = "libtorrent4j" }
 mediasession = { module = "androidx.media:media", version.ref = "media" }
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 seeker = { module = "io.github.2307vivek:seeker", version.ref = "seeker" }
 torrserver = { module = "io.github.secozzi:torrserver", version.ref = "torrserver" }
 truetypeparser = { module = "io.github.yubyf:truetypeparser-light", version.ref = "truetypeparser" }
+
+[bundles]
+libtorrent4j = ["libtorrent4j-core", "libtorrent4j-arm", "libtorrent4j-arm64", "libtorrent4j-x86", "libtorrent4j-x64"]

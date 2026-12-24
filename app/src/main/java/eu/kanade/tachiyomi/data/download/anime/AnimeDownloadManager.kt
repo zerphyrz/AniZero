@@ -65,6 +65,9 @@ class AnimeDownloadManager(
 
     // For use by DownloadService only
     fun downloaderStart() = downloader.start()
+
+    /** Waits until the queue has the downloads that were left when the app was closed. */
+    suspend fun awaitQueueRestored() = downloader.isRestored.await()
     fun downloaderStop(reason: String? = null) = downloader.stop(reason)
 
     val isDownloaderRunning

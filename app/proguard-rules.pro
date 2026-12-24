@@ -82,3 +82,6 @@
 
 # XmlUtil
 -keep public enum nl.adaptivity.xmlutil.EventType { *; }
+
+# Called from native code
+-keep class org.libtorrent4j.swig.** { *; }

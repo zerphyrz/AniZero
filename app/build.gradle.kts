@@ -19,8 +19,8 @@ android {
     defaultConfig {
         applicationId = "app.anizero"
 
-        versionCode = 136
-        versionName = "1.2.0"
+        versionCode = 137
+        versionName = "1.3.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -141,6 +141,7 @@ android {
                 "libsqlite3x",
                 "libswresample",
                 "libswscale",
+                "libtorrent4j",
                 "libtorrserver",
                 "libxml2",
             )
@@ -247,7 +248,6 @@ dependencies {
     implementation(aniyomilibs.compose.constraintlayout)
     implementation(androidx.corektx)
     implementation(androidx.localbroadcastmanager)
-    implementation(androidx.splashscreen)
     implementation(androidx.recyclerview)
     implementation(androidx.viewpager)
     implementation(androidx.profileinstaller)
@@ -319,8 +319,6 @@ dependencies {
     // For detecting memory leaks; see https://square.github.io/leakcanary/
     // debugImplementation(libs.leakcanary.android)
 
-    implementation(libs.leakcanary.plumber)
-
     testImplementation(kotlinx.coroutines.test)
 
     // mpv-android
@@ -330,6 +328,7 @@ dependencies {
     implementation(aniyomilibs.arthenica.smartexceptions)
     // TorrServer
     implementation(aniyomilibs.torrserver)
+    implementation(aniyomilibs.bundles.libtorrent4j)
     // seeker seek bar
     implementation(aniyomilibs.seeker)
     // true type parser

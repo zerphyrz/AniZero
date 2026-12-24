@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash">@color/accent_blue</color>
+    <!-- Window shown while the app is opened -->
+    <color name="launch_light">#FEFBFF</color>
+    <color name="launch_dark">#1B1B1F</color>
+    <color name="launch_amoled">@color/launch_light</color>
 
     <color name="cover_placeholder">#1F888888</color>
 
