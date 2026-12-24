@@ -157,7 +157,7 @@ class ExternalIntents {
                 )
             }
 
-            return if (isOnDevice && uri.scheme != "content") {
+            return if (isOnDevice && (uri.scheme == null || uri.scheme == "file")) {
                 FileProvider.getUriForFile(
                     context,
                     context.applicationContext.packageName + ".provider",

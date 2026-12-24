@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.main
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.app.SearchManager
@@ -7,9 +8,11 @@ import android.app.assist.AssistContent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -114,6 +117,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
@@ -284,6 +288,7 @@ class MainActivity : BaseActivity() {
 
                 CheckForUpdates()
                 ShowOnboarding()
+                AskToReadVideos()
             }
 
             var showChangelog by remember { mutableStateOf(didMigration && !BuildConfig.DEBUG) }
@@ -340,6 +345,26 @@ class MainActivity : BaseActivity() {
         when (val screen = navigator?.lastItem) {
             is AssistContentScreen -> {
                 screen.onProvideAssistUrl()?.let { outContent.webUri = it.toUri() }
+            }
+        }
+    }
+
+    /** Other apps may save downloads where only this permission lets the app find them. */
+    @Composable
+    private fun AskToReadVideos() {
+        val downloadPreferences = remember { Injekt.get<DownloadPreferences>() }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        LaunchedEffect(Unit) {
+            val asked = downloadPreferences.askedToReadVideos()
+            downloadPreferences.useExternalDownloader().changes().filter { it && !asked.get() }.collect {
+                asked.set(true)
+                launcher.launch(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Manifest.permission.READ_MEDIA_VIDEO
+                    } else {
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                    },
+                )
             }
         }
     }

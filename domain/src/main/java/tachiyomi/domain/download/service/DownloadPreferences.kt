@@ -1,5 +1,6 @@
 package tachiyomi.domain.download.service
 
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 
 class DownloadPreferences(
@@ -12,6 +13,11 @@ class DownloadPreferences(
     )
 
     fun useExternalDownloader() = preferenceStore.getBoolean("use_external_downloader", false)
+
+    fun askedToReadVideos() = preferenceStore.getBoolean(
+        Preference.appStateKey("asked_to_read_videos"),
+        false,
+    )
 
     fun externalDownloaderSelection() = preferenceStore.getString(
         "external_downloader_selection",

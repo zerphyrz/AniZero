@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.download.anime
 
 import android.content.Context
+import android.net.Uri
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
@@ -31,6 +33,7 @@ import tachiyomi.source.local.io.ArchiveAnime
 import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * This class is used to manage episode downloads in the application. It must be instantiated once
@@ -54,6 +57,11 @@ class AnimeDownloadManager(
 
     val isRunning: Boolean
         get() = downloader.isRunning
+
+    private val externalVideoFinder = ExternalVideoFinder(context, storageManager)
+
+    /** Where the videos of external downloads were found, by the folder of the episode. */
+    private val externalVideos: MutableMap<Uri, Uri> = ConcurrentHashMap()
 
     /**
      * Queue to delay the deletion of a list of episodes until triggered.
@@ -174,23 +182,40 @@ class AnimeDownloadManager(
      * @return an observable containing the list of pages from the episode.
      */
     fun buildVideo(source: AnimeSource, anime: Anime, episode: Episode): Video {
-        val episodeDir =
-            provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source)
-        val files = episodeDir?.listFiles().orEmpty()
-            .filter { "video" in it.type.orEmpty() }
-
-        if (files.isEmpty()) {
-            throw Exception(context.stringResource(AYMR.strings.video_list_empty_error))
-        }
-
-        val file = files[0]
+        val uri = findVideo(source, anime, episode)
+            ?: throw Exception(context.stringResource(AYMR.strings.video_list_empty_error))
 
         return Video(
-            videoUrl = file.uri.toString(),
-            videoTitle = "download: " + file.uri.toString(),
+            videoUrl = uri.toString(),
+            videoTitle = "download: $uri",
             initialized = true,
         ).apply { status = Video.State.READY }
     }
+
+    /**
+     * Finds the video of a downloaded episode, also when another app downloaded it to its own folder.
+     *
+     * @return null if there's none, e.g. because the other app is still downloading it.
+     */
+    fun findVideo(source: AnimeSource, anime: Anime, episode: Episode): Uri? {
+        val episodeDir = provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source) ?: return null
+        episodeDir.findVideoFile()?.let { return it.uri }
+
+        externalVideos[episodeDir.uri]?.let { uri ->
+            if (UniFile.fromUri(context, uri)?.exists() == true) return uri
+            externalVideos.remove(episodeDir.uri)
+        }
+        return externalVideoFinder.find(episodeDir, ExternalVideo.of(anime, episode))
+            ?.also { externalVideos[episodeDir.uri] = it }
+    }
+
+    /** Whether the video of an episode is on the device, without looking for the ones of other apps again. */
+    fun hasVideo(source: AnimeSource, anime: Anime, episode: Episode): Boolean {
+        val episodeDir = provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source) ?: return false
+        return episodeDir.uri in externalVideos || episodeDir.findVideoFile() != null
+    }
+
+    private fun UniFile.findVideoFile() = listFiles().orEmpty().firstOrNull { "video" in it.type.orEmpty() }
 
     /**
      * Returns true if the episode is downloaded.

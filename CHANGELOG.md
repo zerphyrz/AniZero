@@ -10,6 +10,13 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.3.1] - 2026-12-24
+
+### Fixed
+
+- Episodes downloaded with an external downloader like 1DM+ can be played wherever it saved them, instead of showing "No available videos". Until the file is there, the episode is streamed
+- Torrents can be watched without turning on the torrent server in the settings first, instead of loading forever
+
 ## [v1.3.0] - 2026-12-24
 
 ### Changed

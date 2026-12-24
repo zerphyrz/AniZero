@@ -411,8 +411,12 @@ class AnimeDownloader(
             }
 
             val filename = DiskUtil.buildValidFilename("${download.anime.title} - ${download.episode.name}")
-            tmpDir.findFile("${filename}_tmp.mkv")?.delete()
+            val isExternal = tmpDir.findFile("${filename}_tmp.mkv")?.delete() == true
             tmpDir.renameTo(episodeDirname)
+            if (isExternal) {
+                ExternalVideoFinder(context, Injekt.get())
+                    .save(tmpDir, ExternalVideo.of(download.anime, download.episode, download.video))
+            }
 
             cache.addEpisode(episodeDirname, animeDir, download.anime)
 

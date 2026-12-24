@@ -62,6 +62,9 @@ class StorageManager(
             .takeIf { it?.exists() == true }
     }
 
+    /** The folder the user chose, which has all the others in it. */
+    fun getBaseDirectory(): UniFile? = baseDir
+
     fun getAutomaticBackupsDirectory(): UniFile? {
         return baseDir?.createDirectory(AUTOMATIC_BACKUPS_PATH)
     }
@@ -96,6 +99,11 @@ class StorageManager(
 
     fun getMPVConfigDirectory(): UniFile? {
         return baseDir?.createDirectory(MPV_CONFIG_PATH)
+    }
+
+    companion object {
+        /** The ones in the base directory that only the app puts something in. */
+        val APP_DIRECTORIES = setOf(AUTOMATIC_BACKUPS_PATH, DOWNLOADS_PATH, LOCAL_SOURCE_PATH, MPV_CONFIG_PATH)
     }
 }
 

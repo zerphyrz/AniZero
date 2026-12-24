@@ -370,10 +370,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val episode = currentEpisode.value ?: return null
         val source = currentSource.value ?: return null
         return source is AnimeHttpSource &&
-            !EpisodeLoader.isDownload(
-                episode.toDomainEpisode()!!,
-                anime,
-            )
+            !downloadManager.hasVideo(source, anime, episode.toDomainEpisode()!!)
     }
 
     fun updateIsLoadingEpisode(value: Boolean) {

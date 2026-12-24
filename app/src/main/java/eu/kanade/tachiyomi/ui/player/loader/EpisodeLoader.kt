@@ -33,7 +33,10 @@ class EpisodeLoader {
         suspend fun getHosters(episode: Episode, anime: Anime, source: AnimeSource): List<Hoster> {
             val isDownloaded = isDownload(episode, anime)
             return when {
-                isDownloaded -> getHostersOnDownloaded(episode, anime, source)
+                isDownloaded -> getHostersOnDownloaded(episode, anime, source).ifEmpty {
+                    // Another app may still be downloading it
+                    if (source is AnimeHttpSource) getHostersOnHttp(episode, source) else emptyList()
+                }
                 source is AnimeHttpSource -> getHostersOnHttp(episode, source)
                 source is LocalAnimeSource -> getHostersOnLocal(episode)
                 else -> error("source not supported")
