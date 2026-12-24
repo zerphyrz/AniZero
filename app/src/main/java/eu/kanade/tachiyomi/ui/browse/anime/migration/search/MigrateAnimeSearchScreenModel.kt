@@ -13,13 +13,16 @@ import uy.kohesive.injekt.api.get
 
 class MigrateAnimeSearchScreenModel(
     val animeId: Long,
-    updateInfo: Boolean = false,
+    private val updateInfo: Boolean = false,
     initialExtensionFilter: String = "",
     getAnime: GetAnime = Injekt.get(),
 ) : AnimeSearchScreenModel() {
 
     init {
         extensionFilter = initialExtensionFilter
+        if (updateInfo && pinnedSources.isEmpty()) {
+            mutableState.update { it.copy(sourceFilter = AnimeSourceFilter.All) }
+        }
         screenModelScope.launch {
             val anime = getAnime.await(animeId)!!
             mutableState.update {
@@ -39,7 +42,8 @@ class MigrateAnimeSearchScreenModel(
             .filter { state.value.sourceFilter != AnimeSourceFilter.PinnedOnly || "${it.id}" in pinnedSources }
             .sortedWith(
                 compareBy(
-                    { it.id != state.value.fromSourceId },
+                    // The info is wanted from another source
+                    { (it.id == state.value.fromSourceId) == updateInfo },
                     { "${it.id}" !in pinnedSources },
                     { "${it.name.lowercase()} (${it.lang})" },
                 ),

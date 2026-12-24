@@ -4,6 +4,7 @@ import eu.kanade.domain.custominfo.CustomInfo
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
@@ -199,9 +200,11 @@ class FuseAnime(
     }
 
     private fun checkNotDownloading(episodes: Collection<Episode>) {
-        if (episodes.any { downloadManager.getQueuedDownloadOrNull(it.id) != null }) {
-            throw FuseException(Error.Downloading)
-        }
+        val (failed, active) = episodes.mapNotNull { downloadManager.getQueuedDownloadOrNull(it.id) }
+            .partition { it.status == AnimeDownload.State.ERROR }
+        if (active.isNotEmpty()) throw FuseException(Error.Downloading)
+        // They stay in the queue, and would be downloaded to the wrong anime
+        if (failed.isNotEmpty()) downloadManager.cancelQueuedDownloads(failed)
     }
 
     /** The title of a torrent has the number of its episode, which isn't right for all of them. */
