@@ -235,12 +235,15 @@ class AnimeDownloadManager(
                 anime.title,
             ),
         )
-        val folders = listOfNotNull(
-            storageManager.getLocalAnimeSourceDirectory(),
-            episodeDir.parentFile,
-            storageManager.getDownloadsDirectory()?.parentFile,
-            storageManager.getDownloadsDirectory(),
-        ) + ExternalDownloadFinder.publicFolders()
+        val folders = buildList {
+            storageManager.getLocalAnimeSourceDirectory()?.let(::add)
+            episodeDir.parentFile?.let(::add)
+            storageManager.getDownloadsDirectory()?.let { downloads ->
+                downloads.parentFile?.let(::add)
+                add(downloads)
+            }
+            addAll(ExternalDownloadFinder.publicFolders())
+        }
         return try {
             ExternalDownloadFinder.find(folders, keys, episode.episodeNumber.takeIf { it >= 0 })
         } catch (e: Exception) {
