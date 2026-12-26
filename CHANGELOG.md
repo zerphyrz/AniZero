@@ -10,6 +10,20 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.4.0] - 2026-12-26
+
+### Added
+
+- Streaming: share the anime on this device, and watch it on another device in the same Wi-Fi, without internet and without copying it first
+  - Shares downloads, local anime and any folders you choose, also loose files of download managers like 1DM+. A PIN is needed to connect, and the videos are sent as they are
+  - Other devices with AniZero find it by themselves. Its anime can be added to the library, resumed and downloaded like those of any other source
+  - Computers and TVs can open it in the browser, or as a playlist in VLC
+  - Hotspot: connects devices directly where there is no Wi-Fi, with a QR code to join. Uses no mobile data
+
+### Changed
+
+- The Streaming tab takes the place of Updates in the bottom bar. Updates moved to More
+
 ## [v1.3.1] - 2026-12-24
 
 ### Fixed

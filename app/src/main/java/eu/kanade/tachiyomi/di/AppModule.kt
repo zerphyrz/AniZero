@@ -28,6 +28,10 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadProvider
 import eu.kanade.tachiyomi.data.saver.ImageSaver
+import eu.kanade.tachiyomi.data.stream.StreamClient
+import eu.kanade.tachiyomi.data.stream.StreamDiscovery
+import eu.kanade.tachiyomi.data.stream.StreamNetwork
+import eu.kanade.tachiyomi.data.stream.StreamPreferences
 import eu.kanade.tachiyomi.data.torrent.TorrentDownloadEngine
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
@@ -207,6 +211,11 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { JavaScriptEngine(app) }
 
         addSingletonFactory<MangaSourceManager> { AndroidMangaSourceManager(app, get(), get()) }
+        addSingletonFactory { StreamPreferences(get()) }
+        addSingletonFactory { StreamNetwork(app) }
+        addSingletonFactory { StreamClient(get<StreamNetwork>().client) }
+        addSingletonFactory { StreamDiscovery(app, get(), get(), get()) }
+
         addSingletonFactory<AnimeSourceManager> { AndroidAnimeSourceManager(app, get(), get()) }
 
         addSingletonFactory { MangaExtensionManager(app) }

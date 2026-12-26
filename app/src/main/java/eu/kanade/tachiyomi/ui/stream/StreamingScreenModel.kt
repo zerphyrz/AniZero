@@ -1,0 +1,158 @@
+package eu.kanade.tachiyomi.ui.stream
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.net.toUri
+import cafe.adriel.voyager.core.model.StateScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
+import com.hippo.unifile.UniFile
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.data.stream.FoundStreamDevice
+import eu.kanade.tachiyomi.data.stream.StreamAddress
+import eu.kanade.tachiyomi.data.stream.StreamClient
+import eu.kanade.tachiyomi.data.stream.StreamDevice
+import eu.kanade.tachiyomi.data.stream.StreamDiscovery
+import eu.kanade.tachiyomi.data.stream.StreamPreferences
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import logcat.LogPriority
+import tachiyomi.core.common.storage.displayablePath
+import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.i18n.aniyomi.AYMR
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+class StreamingScreenModel(
+    private val context: Application = Injekt.get(),
+    private val preferences: StreamPreferences = Injekt.get(),
+    private val discovery: StreamDiscovery = Injekt.get(),
+    private val client: StreamClient = Injekt.get(),
+    private val sourceManager: AnimeSourceManager = Injekt.get(),
+) : StateScreenModel<StreamingScreenModel.State>(State()) {
+
+    init {
+        screenModelScope.launchIO {
+            preferences.devices().changes().collectLatest { devices ->
+                mutableState.update { it.copy(known = devices) }
+            }
+        }
+        screenModelScope.launchIO {
+            preferences.folders().changes().collectLatest { folders ->
+                val named = folders.map { Folder(it, UniFile.fromUri(context, it.toUri())?.displayablePath ?: it) }
+                mutableState.update { it.copy(folders = named.sortedBy(Folder::path)) }
+            }
+        }
+    }
+
+    /** Runs while the screen is shown, looking for devices all the time would empty the battery. */
+    suspend fun search() {
+        discovery.devices().collectLatest { found ->
+            found.forEach { device ->
+                val known = preferences.device(device.info.id) ?: return@forEach
+                discovery.forgetFailure(known.id)
+                if (known.host != device.address.host || known.port != device.address.port) {
+                    preferences.updateAddress(known.id, device.address.host, device.address.port)
+                }
+            }
+            mutableState.update { it.copy(found = found) }
+        }
+    }
+
+    fun addFolder(uri: Uri) {
+        try {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: SecurityException) {
+            // Works until the app is restarted then
+            logcat(LogPriority.WARN, e)
+        }
+        // Always the same for a folder, so it isn't added twice
+        val folder = DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri))
+        preferences.folders().set(preferences.folders().get() + folder.toString())
+    }
+
+    fun removeFolder(uri: String) {
+        // The permission stays, the storage location or another feature may need it
+        preferences.folders().set(preferences.folders().get() - uri)
+    }
+
+    fun forget(device: StreamDevice) = preferences.removeDevice(device.id)
+
+    fun setDialog(dialog: Dialog?) = mutableState.update { it.copy(dialog = dialog) }
+
+    /** Looks for the device at what was entered, and asks for its PIN then. */
+    fun connect(text: String) {
+        val dialog = Dialog.Address(isBusy = true)
+        setDialog(dialog)
+        screenModelScope.launchIO {
+            val address = StreamAddress.parse(text)
+            val info = address?.let { client.info(it) }
+            mutableState.update { state ->
+                when {
+                    state.dialog != dialog -> state // Closed in the meantime
+                    info == null -> state.copy(dialog = Dialog.Address(error = AYMR.strings.stream_address_failed))
+                    else -> state.copy(dialog = Dialog.Pin(FoundStreamDevice(info, address)))
+                }
+            }
+        }
+    }
+
+    fun pair(device: FoundStreamDevice, pin: String) {
+        val dialog = Dialog.Pin(device, isBusy = true)
+        setDialog(dialog)
+        screenModelScope.launchIO {
+            val error = when (val result = client.pair(device.address, pin)) {
+                is StreamClient.PairResult.Success -> {
+                    val saved = StreamDevice(
+                        id = device.info.id,
+                        name = device.info.name,
+                        host = device.address.host,
+                        port = device.address.port,
+                        token = result.token,
+                    )
+                    preferences.saveDevice(saved)
+                    discovery.forgetFailure(saved.id)
+                    // It's added in the background
+                    sourceManager.sources.first { sources -> sources.any { it.id == saved.sourceId } }
+                    mutableState.update { state ->
+                        if (state.dialog == dialog) state.copy(dialog = null, opened = saved.sourceId) else state
+                    }
+                    return@launchIO
+                }
+                StreamClient.PairResult.WrongPin -> AYMR.strings.stream_wrong_pin
+                is StreamClient.PairResult.Locked -> AYMR.strings.stream_pin_locked
+                StreamClient.PairResult.Unreachable -> AYMR.strings.stream_address_failed
+            }
+            mutableState.update { if (it.dialog == dialog) it.copy(dialog = Dialog.Pin(device, error = error)) else it }
+        }
+    }
+
+    fun onOpened() = mutableState.update { it.copy(opened = null) }
+
+    data class Folder(val uri: String, val path: String)
+
+    sealed interface Dialog {
+        data class Address(val isBusy: Boolean = false, val error: StringResource? = null) : Dialog
+        data class Pin(
+            val device: FoundStreamDevice,
+            val isBusy: Boolean = false,
+            val error: StringResource? = null,
+        ) : Dialog
+        data class Forget(val device: StreamDevice) : Dialog
+        data object NewPin : Dialog
+    }
+
+    data class State(
+        val known: List<StreamDevice> = emptyList(),
+        /** null until the first search is done. */
+        val found: List<FoundStreamDevice>? = null,
+        val folders: List<Folder> = emptyList(),
+        val dialog: Dialog? = null,
+        /** The source of the device that was just added. */
+        val opened: Long? = null,
+    )
+}

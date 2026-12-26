@@ -48,6 +48,7 @@ import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.core.common.Constants
+import eu.kanade.tachiyomi.data.stream.StreamSource
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
@@ -169,7 +170,12 @@ data class BrowseAnimeSourceScreen(
                                 )
                             },
                             label = {
-                                Text(text = stringResource(MR.strings.popular))
+                                Text(
+                                    text = stringResource(
+                                        // It isn't known what is popular on another device
+                                        if (screenModel.source is StreamSource) MR.strings.all else MR.strings.popular,
+                                    ),
+                                )
                             },
                         )
                         if (screenModel.source.supportsLatest) {

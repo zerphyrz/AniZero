@@ -19,8 +19,8 @@ android {
     defaultConfig {
         applicationId = "app.anizero"
 
-        versionCode = 138
-        versionName = "1.3.1"
+        versionCode = 139
+        versionName = "1.4.0"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -333,6 +333,8 @@ dependencies {
     implementation(aniyomilibs.seeker)
     // true type parser
     implementation(aniyomilibs.truetypeparser)
+    // QR codes
+    implementation(aniyomilibs.zxing.core)
 }
 
 androidComponents {

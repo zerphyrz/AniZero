@@ -38,6 +38,7 @@ fun MoreScreen(
     incognitoMode: Boolean,
     onIncognitoModeChange: (Boolean) -> Unit,
     navStyle: NavStyle,
+    onClickUpdates: () -> Unit,
     onClickAlt: () -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -78,6 +79,13 @@ fun MoreScreen(
 
             item { HorizontalDivider() }
 
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_recent_updates),
+                    icon = ImageVector.vectorResource(R.drawable.ic_updates_outline_24dp),
+                    onPreferenceClick = onClickUpdates,
+                )
+            }
             item {
                 TextPreferenceWidget(
                     title = navStyle.moreTab.options.title,

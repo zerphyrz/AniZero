@@ -71,6 +71,8 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.stream.StreamNetwork
+import eu.kanade.tachiyomi.data.stream.StreamSource
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.databinding.PlayerLayoutBinding
 import eu.kanade.tachiyomi.network.NetworkPreferences
@@ -300,6 +302,7 @@ class PlayerActivity : BaseActivity() {
 
         httpServer?.stop()
         httpServer = null
+        if (viewModel.currentSource.value is StreamSource) Injekt.get<StreamNetwork>().release()
 
         audioFocusRequest?.let {
             AudioManagerCompat.abandonAudioFocusRequest(audioManager, it)
@@ -1068,6 +1071,7 @@ class PlayerActivity : BaseActivity() {
         httpServer?.stop()
         httpServer = null
 
+        (viewModel.currentSource.value as? StreamSource)?.connectPlayer()
         setHttpOptions(video)
 
         if (viewModel.isLoadingEpisode.value) {

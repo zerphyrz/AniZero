@@ -82,6 +82,12 @@ object Notifications {
     const val ID_HTTP_SERVER = -901
 
     /**
+     * Notification channel and ids used while anime is shared with other devices
+     */
+    const val CHANNEL_STREAM_SHARE = "stream_share_channel"
+    const val ID_STREAM_SHARE = -1001
+
+    /**
      * Notification channel and ids used for app and extension updates.
      */
     private const val GROUP_APK_UPDATES = "group_apk_updates"
@@ -182,6 +188,10 @@ object Notifications {
                 },
                 buildNotificationChannel(CHANNEL_HTTP_SERVER, IMPORTANCE_LOW) {
                     setName(context.stringResource(AYMR.strings.pref_http_server_name))
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_STREAM_SHARE, IMPORTANCE_LOW) {
+                    setName(context.stringResource(AYMR.strings.label_streaming))
                     setShowBadge(false)
                 },
                 buildNotificationChannel(CHANNEL_APP_UPDATE, IMPORTANCE_DEFAULT) {
