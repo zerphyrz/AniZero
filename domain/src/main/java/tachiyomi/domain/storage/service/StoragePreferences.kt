@@ -10,4 +10,10 @@ class StoragePreferences(
 ) {
 
     fun baseStorageDirectory() = preferenceStore.getString(Preference.appStateKey("storage_dir"), folderProvider.path())
+
+    /** Folders that are used as well, but nothing new is saved there. */
+    fun extraStorageDirectories() = preferenceStore.getStringSet(
+        Preference.appStateKey("storage_dirs_extra"),
+        emptySet(),
+    )
 }

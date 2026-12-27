@@ -277,8 +277,8 @@ class AnimeDownloadManager(
      */
     fun getDownloadSize(anime: Anime): Long {
         return if (anime.source == LocalAnimeSource.ID) {
-            LocalAnimeSourceFileSystem(storageManager).getAnimeDirectory(anime.url)
-                ?.size() ?: 0L
+            LocalAnimeSourceFileSystem(storageManager).getAnimeDirectories(anime.url)
+                .sumOf { it.size() }
         } else {
             cache.getDownloadSize(anime)
         }
@@ -303,7 +303,7 @@ class AnimeDownloadManager(
             }
 
             removeFromDownloadQueue(filteredEpisodes)
-            val (animeDir, episodeDirs) = provider.findEpisodeDirs(
+            val (animeDirs, episodeDirs) = provider.findEpisodeDirs(
                 filteredEpisodes,
                 anime,
                 source,
@@ -312,8 +312,11 @@ class AnimeDownloadManager(
             cache.removeEpisodes(filteredEpisodes, anime)
 
             // Delete anime directory if empty
-            if (animeDir?.listFiles()?.isEmpty() == true) {
+            val emptyDirs = animeDirs.filter { it.listFiles()?.isEmpty() == true }
+            if (emptyDirs.isNotEmpty() && emptyDirs.size == animeDirs.size) {
                 deleteAnime(anime, source, removeQueued = false)
+            } else {
+                emptyDirs.forEach { it.delete() }
             }
         }
     }
@@ -330,12 +333,13 @@ class AnimeDownloadManager(
             if (removeQueued) {
                 downloader.removeFromQueue(anime)
             }
-            provider.findAnimeDir(anime.title, source)?.delete()
+            provider.findAnimeDirs(anime.title, source).forEach { it.delete() }
             cache.removeAnime(anime)
             // Delete source directory if empty
-            val sourceDir = provider.findSourceDir(source)
-            if (sourceDir?.listFiles()?.isEmpty() == true) {
-                sourceDir.delete()
+            val sourceDirs = provider.findSourceDirs(source)
+            val emptyDirs = sourceDirs.filter { it.listFiles()?.isEmpty() == true }
+            emptyDirs.forEach { it.delete() }
+            if (emptyDirs.isNotEmpty() && emptyDirs.size == sourceDirs.size) {
                 cache.removeSource(source)
             }
         }
@@ -386,9 +390,11 @@ class AnimeDownloadManager(
      * @param newSource the new source.
      */
     fun renameSource(oldSource: AnimeSource, newSource: AnimeSource) {
-        val oldFolder = provider.findSourceDir(oldSource) ?: return
         val newName = provider.getSourceDirName(newSource)
+        provider.findSourceDirs(oldSource).forEach { renameSourceDir(it, newName) }
+    }
 
+    private fun renameSourceDir(oldFolder: UniFile, newName: String) {
         if (oldFolder.name == newName) return
 
         val capitalizationChanged = oldFolder.name.equals(newName, ignoreCase = true)
@@ -415,12 +421,8 @@ class AnimeDownloadManager(
      */
     suspend fun renameEpisode(source: AnimeSource, anime: Anime, oldEpisode: Episode, newEpisode: Episode) {
         val oldNames = provider.getValidEpisodeDirNames(oldEpisode.name, oldEpisode.scanlator)
-        val animeDir = provider.getAnimeDir(anime.title, source)
-
-        // Assume there's only 1 version of the episode name formats present
-        val oldFolder = oldNames.asSequence()
-            .mapNotNull { animeDir.findFile(it) }
-            .firstOrNull()
+        val found = provider.findEpisode(oldEpisode.name, oldEpisode.scanlator, anime.title, source)
+        val oldFolder = found?.episodeDir
 
         val newName = provider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator)
 
@@ -428,7 +430,7 @@ class AnimeDownloadManager(
 
         if (oldFolder?.renameTo(newName) == true) {
             cache.removeEpisode(oldEpisode, anime)
-            cache.addEpisode(newName, animeDir, anime)
+            cache.addEpisode(newName, found.animeDir, anime)
         } else {
             logcat(LogPriority.ERROR) { "Could not rename downloaded episode: ${oldNames.joinToString()}" }
         }
@@ -447,13 +449,18 @@ class AnimeDownloadManager(
         newAnime: Anime,
         newName: String,
     ): Boolean {
-        val folder = provider.findEpisodeDir(episode.name, episode.scanlator, anime.title, source) ?: return true
-        val animeDir = provider.findAnimeDir(anime.title, source) ?: return true
-        val newAnimeDir = provider.getAnimeDir(newAnime.title, source)
+        val found = provider.findEpisode(episode.name, episode.scanlator, anime.title, source) ?: return true
+        val folder = found.episodeDir
+        val animeDir = found.animeDir
         val newFolderName = provider.getEpisodeDirName(newName, episode.scanlator)
+        // Stays in its storage folder, so it doesn't have to be copied
+        val newAnimeDir = provider.createAnimeDir(newAnime.title, found.sourceDir) ?: return false
 
         // Anime with the same title have the same folder
         if (animeDir.uri == newAnimeDir.uri && folder.name == newFolderName) return true
+
+        // It may already be in another storage folder
+        if (provider.findAnimeDirs(newAnime.title, source).any { it.findFile(newFolderName) != null }) return false
 
         val moved = try {
             folder.moveTo(context, animeDir, newAnimeDir, newFolderName)
@@ -470,8 +477,9 @@ class AnimeDownloadManager(
 
     /** Deletes the download folder of the anime if there's nothing in it. */
     suspend fun deleteAnimeDirIfEmpty(anime: Anime, source: AnimeSource) {
-        val animeDir = provider.findAnimeDir(anime.title, source) ?: return
-        if (animeDir.listFiles()?.isEmpty() == true && animeDir.delete()) {
+        val animeDirs = provider.findAnimeDirs(anime.title, source)
+        val deleted = animeDirs.filter { it.listFiles()?.isEmpty() == true && it.delete() }
+        if (deleted.isNotEmpty() && deleted.size == animeDirs.size) {
             cache.removeAnime(anime)
         }
     }

@@ -93,10 +93,8 @@ class AndroidAnimeSourceManager(
         scope.launch {
             sourceRepository.subscribeAllAnime()
                 .collectLatest { sources ->
-                    val mutableMap = stubSourcesMap.toMutableMap()
-                    sources.forEach {
-                        mutableMap[it.id] = it
-                    }
+                    // Downloads of extensions that aren't installed can only be found with these
+                    sources.forEach { stubSourcesMap[it.id] = it }
                 }
         }
     }

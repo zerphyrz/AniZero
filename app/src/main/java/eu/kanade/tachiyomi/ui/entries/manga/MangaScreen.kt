@@ -38,6 +38,7 @@ import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
+import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.util.AssistContentScreen
@@ -70,6 +71,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.source.local.entries.manga.isLocal
 
 class MangaScreen(
     private val mangaId: Long,
@@ -126,7 +128,14 @@ class MangaScreen(
             chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
             navigateUp = navigator::pop,
             onChapterClicked = { openChapter(context, it) },
-            onDownloadChapter = screenModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
+            onDownloadChapter = { items: List<ChapterList.Item>, action: ChapterDownloadAction ->
+                // What's already there can still be deleted without the extension
+                val canRun = !successState.source.isLocalOrStub() || action == ChapterDownloadAction.DELETE
+                if (canRun) screenModel.runChapterDownloadActions(items, action)
+                if (!canRun) {
+                    context.toast(context.stringResource(MR.strings.source_not_installed, successState.source.name))
+                }
+            }.takeIf { !successState.source.isLocal() },
             onAddToLibraryClicked = {
                 screenModel.toggleFavorite()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

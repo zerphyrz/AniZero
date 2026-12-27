@@ -677,6 +677,11 @@
     <string name="stream_shared_count">%1$d anime, %2$d episodes</string>
     <string name="stream_scanning">Looking for anime… %1$d found</string>
     <string name="stream_nothing_shared">No anime found. Add the folder it\'s in.</string>
+    <string name="pref_storage_extra_folders">More folders</string>
+    <string name="pref_storage_add_folder">Add folder</string>
+    <string name="pref_storage_add_folder_summary">For anime and manga that are somewhere else, for example on an SD card. New downloads and backups are always saved in the storage location.</string>
+    <string name="pref_storage_remove_folder">Stop using this folder</string>
+    <string name="pref_storage_folder_unavailable">Not available right now</string>
     <string name="stream_folders">Folders</string>
     <string name="stream_folders_default">Local anime and downloads are always shared</string>
     <string name="stream_add_folder">Add folder</string>

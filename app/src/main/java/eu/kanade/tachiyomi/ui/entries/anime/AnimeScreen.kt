@@ -39,6 +39,7 @@ import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
 import eu.kanade.presentation.entries.anime.UnfuseAnimeDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
+import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.ResetInfoDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
@@ -81,6 +82,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.source.local.entries.anime.isLocal
 
 class AnimeScreen(
     private val animeId: Long,
@@ -148,8 +150,15 @@ class AnimeScreen(
                     openEpisode(context, episode, extPlayer)
                 }
             },
-            onDownloadEpisode = screenModel::runEpisodeDownloadActions.takeIf {
-                !successState.source.isLocalOrStub() && successState.anime.fetchType == FetchType.Episodes
+            onDownloadEpisode = { items: List<EpisodeList.Item>, action: EpisodeDownloadAction ->
+                // What's already there can still be deleted without the extension
+                val canRun = !successState.source.isLocalOrStub() || action == EpisodeDownloadAction.DELETE
+                if (canRun) screenModel.runEpisodeDownloadActions(items, action)
+                if (!canRun) {
+                    context.toast(context.stringResource(MR.strings.source_not_installed, successState.source.name))
+                }
+            }.takeIf {
+                !successState.source.isLocal() && successState.anime.fetchType == FetchType.Episodes
             },
             onAddToLibraryClicked = {
                 screenModel.toggleFavorite()

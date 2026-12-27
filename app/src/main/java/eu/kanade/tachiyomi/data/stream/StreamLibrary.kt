@@ -83,11 +83,11 @@ class StreamLibrary(
     }
 
     private suspend fun scan(job: Job) {
-        val base = storageManager.getBaseDirectory()?.uri?.let { StreamNode.of(context, it) }
-        val baseFolders = base?.children().orEmpty().filter { it.isDirectory }
-        val downloads = baseFolders.find { it.name == "downloads" }
+        val storage = storageManager.run {
+            getLocalAnimeSourceDirectories() + getDownloadsDirectories() + getEntryDirectories()
+        }
         val chosen = preferences.folders().get().mapNotNull { StreamNode.of(context, it.toUri()) }
-        val roots = listOfNotNull(baseFolders.find { it.name == "localanime" }, downloads) + chosen
+        val roots = storage.mapNotNull { StreamNode.of(context, it.uri) } + chosen
 
         // Downloads have no information in their folders, but the app knows them
         val known = getLibraryAnime.await().map { it.anime }

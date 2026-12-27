@@ -52,24 +52,31 @@ class AnimeDownloadProvider(
         }
     }
 
-    /**
-     * Returns the download directory for a source if it exists.
-     *
-     * @param source the source to query.
-     */
-    fun findSourceDir(source: AnimeSource): UniFile? {
-        return downloadsDir?.findFile(getSourceDirName(source))
+    /** The same as [getAnimeDir], but in a directory from [findSourceDirs]. */
+    @Synchronized
+    internal fun createAnimeDir(animeTitle: String, sourceDir: UniFile): UniFile? {
+        return sourceDir.createDirectory(getAnimeDirName(animeTitle))
     }
 
     /**
-     * Returns the download directory for an anime if it exists.
+     * Returns the download directories for a source that exist, there can be one in every storage folder.
+     *
+     * @param source the source to query.
+     */
+    fun findSourceDirs(source: AnimeSource): List<UniFile> {
+        val name = getSourceDirName(source)
+        return storageManager.getDownloadsDirectories().mapNotNull { it.findFile(name) }
+    }
+
+    /**
+     * Returns the download directories for an anime that exist, there can be one in every storage folder.
      *
      * @param animeTitle the title of the anime to query.
      * @param source the source of the anime.
      */
-    fun findAnimeDir(animeTitle: String, source: AnimeSource): UniFile? {
-        val sourceDir = findSourceDir(source)
-        return sourceDir?.findFile(getAnimeDirName(animeTitle))
+    fun findAnimeDirs(animeTitle: String, source: AnimeSource): List<UniFile> {
+        val name = getAnimeDirName(animeTitle)
+        return findSourceDirs(source).mapNotNull { it.findFile(name) }
     }
 
     /**
@@ -86,25 +93,45 @@ class AnimeDownloadProvider(
         animeTitle: String,
         source: AnimeSource,
     ): UniFile? {
-        val animeDir = findAnimeDir(animeTitle, source)
-        return getValidEpisodeDirNames(episodeName, episodeScanlator).asSequence()
-            .mapNotNull { animeDir?.findFile(it) }
-            .firstOrNull()
+        return findEpisode(episodeName, episodeScanlator, animeTitle, source)?.episodeDir
+    }
+
+    /** A downloaded episode, and the directories it's in. */
+    class FoundEpisode(val sourceDir: UniFile, val animeDir: UniFile, val episodeDir: UniFile)
+
+    /** The same as [findEpisodeDir], but also tells which of the directories of the anime it's in. */
+    fun findEpisode(
+        episodeName: String,
+        episodeScanlator: String?,
+        animeTitle: String,
+        source: AnimeSource,
+    ): FoundEpisode? {
+        val animeName = getAnimeDirName(animeTitle)
+        val names = getValidEpisodeDirNames(episodeName, episodeScanlator).distinct()
+        return findSourceDirs(source).firstNotNullOfOrNull { sourceDir ->
+            sourceDir.findFile(animeName)?.let { animeDir ->
+                names.firstNotNullOfOrNull(animeDir::findFile)?.let { FoundEpisode(sourceDir, animeDir, it) }
+            }
+        }
     }
 
     /**
-     * Returns a list of downloaded directories for the episodes that exist.
+     * Returns the directories of the anime, and those of the episodes that exist. If an episode is in several
+     * storage folders, all of them are returned.
      *
      * @param episodes the episodes to query.
      * @param anime the anime of the episode.
      * @param source the source of the episode.
      */
-    fun findEpisodeDirs(episodes: List<Episode>, anime: Anime, source: AnimeSource): Pair<UniFile?, List<UniFile>> {
-        val animeDir = findAnimeDir(anime.title, source) ?: return null to emptyList()
-        return animeDir to episodes.mapNotNull { episode ->
-            getValidEpisodeDirNames(episode.name, episode.scanlator).asSequence()
-                .mapNotNull { animeDir.findFile(it) }
-                .firstOrNull()
+    fun findEpisodeDirs(
+        episodes: List<Episode>,
+        anime: Anime,
+        source: AnimeSource,
+    ): Pair<List<UniFile>, List<UniFile>> {
+        val animeDirs = findAnimeDirs(anime.title, source)
+        return animeDirs to episodes.flatMap { episode ->
+            val names = getValidEpisodeDirNames(episode.name, episode.scanlator).distinct()
+            animeDirs.mapNotNull { animeDir -> names.firstNotNullOfOrNull(animeDir::findFile) }
         }
     }
 

@@ -10,6 +10,19 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.5.0] - 2026-12-27
+
+### Added
+
+- More than one storage folder: other folders can be added below the storage location in Settings > Data and storage
+  - Downloads and local entries in all of them are shown together, also when the episodes of an anime are in different folders. They can be played, streamed to other devices and deleted like the others
+  - It can be a folder that was the storage location before, one that has folders of anime or manga in it, or the folder of a single anime
+  - New downloads and backups are still saved in the storage location. Folders on an SD card that isn't there are skipped
+
+### Fixed
+
+- Downloads of extensions that aren't installed are shown as downloaded, and can be deleted
+
 ## [v1.4.1] - 2026-12-27
 
 ### Fixed

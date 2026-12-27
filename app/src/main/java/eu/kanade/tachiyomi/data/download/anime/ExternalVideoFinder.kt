@@ -50,9 +50,11 @@ class ExternalVideoFinder(
         null
     }
 
-    /** The folder of the app, which can be used without a permission. */
+    /** The folders of the app, which can be used without a permission. */
     private fun listStorage(matcher: ExternalVideoMatcher): List<ExternalVideoMatcher.Candidate<Uri>> {
-        val (folders, files) = storageManager.getBaseDirectory()?.listFiles().orEmpty().partition { it.isDirectory }
+        val (folders, files) = storageManager.getBaseDirectories()
+            .flatMap { it.listFiles().orEmpty().toList() }
+            .partition { it.isDirectory }
         return files.mapNotNull { it.candidate("") } +
             folders.filter { it.name !in StorageManager.APP_DIRECTORIES }
                 .flatMap { list(it, "", MAX_DEPTH, matcher::mayContain) }

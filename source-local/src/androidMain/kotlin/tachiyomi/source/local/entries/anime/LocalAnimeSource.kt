@@ -341,9 +341,7 @@ actual class LocalAnimeSource(
         )
         val outFile = tempFile.path
 
-        val episodeName = episode.url.split('/', limit = 2).last()
-        val animeDir = fileSystem.getAnimeDirectory(anime.url)!!
-        val episodeFile = animeDir.findFile(episodeName)!!
+        val episodeFile = fileSystem.findFile(episode.url)!!
         val episodeFilename = { episodeFile.toFFmpegString(context) }
 
         val ffProbe = com.arthenica.ffmpegkit.FFprobeKit.execute(

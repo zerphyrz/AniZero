@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.data.download.anime
 
-import android.app.Application
 import android.content.Context
 import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
@@ -30,15 +29,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromByteArray
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
-import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encodeToByteArray
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import tachiyomi.core.common.storage.extension
@@ -95,17 +88,15 @@ class AnimeDownloadCache(
         .stateIn(scope, SharingStarted.WhileSubscribed(), false)
 
     private val diskCacheFile: File
-        get() = File(context.cacheDir, "dl_anime_index_cache_v3")
+        get() = File(context.cacheDir, "dl_anime_index_cache_v4")
 
     private val rootDownloadsDirMutex = Mutex()
-    private var rootDownloadsDir = RootDirectory(null)
+    private var rootDownloadsDir = RootDirectory()
 
     init {
         // Attempt to read cache file
         scope.launch {
             rootDownloadsDirMutex.withLock {
-                // Slow, and this is created while the app is opened
-                rootDownloadsDir = RootDirectory(storageManager.getDownloadsDirectory())
                 try {
                     if (diskCacheFile.exists()) {
                         val diskCache = diskCacheFile.inputStream().use {
@@ -199,7 +190,7 @@ class AnimeDownloadCache(
         renewCache()
 
         return rootDownloadsDir.sourceDirs.values.sumOf { sourceDir ->
-            sourceDir.dir?.size() ?: 0L
+            sourceDir.dirs.totalSize()
         }
     }
 
@@ -215,8 +206,10 @@ class AnimeDownloadCache(
             provider.getAnimeDirName(
                 anime.title,
             ),
-        )?.dir?.size() ?: 0
+        )?.dirs?.totalSize() ?: 0
     }
+
+    private fun Set<String>.totalSize(): Long = sumOf { UniFile.fromUri(context, it.toUri())?.size() ?: 0L }
 
     /**
      * Adds an episode that has just been download to this cache.
@@ -231,8 +224,7 @@ class AnimeDownloadCache(
             var sourceDir = rootDownloadsDir.sourceDirs[anime.source]
             if (sourceDir == null) {
                 val source = sourceManager.get(anime.source) ?: return
-                val sourceUniFile = provider.findSourceDir(source) ?: return
-                sourceDir = SourceDirectory(sourceUniFile)
+                sourceDir = SourceDirectory(provider.findSourceDirs(source).uris())
                 rootDownloadsDir.sourceDirs += anime.source to sourceDir
             }
 
@@ -240,8 +232,14 @@ class AnimeDownloadCache(
             val animeDirName = provider.getAnimeDirName(anime.title)
             var animeDir = sourceDir.animeDirs[animeDirName]
             if (animeDir == null) {
-                animeDir = AnimeDirectory(animeUniFile)
+                animeDir = AnimeDirectory()
                 sourceDir.animeDirs += animeDirName to animeDir
+            }
+            val animeUri = animeUniFile.uri.toString()
+            if (animeUri !in animeDir.dirs) {
+                animeDir.dirs += animeUri
+                // The others may be in another storage folder, where the source has a directory as well
+                sourceManager.get(anime.source)?.let { sourceDir.dirs += provider.findSourceDirs(it).uris() }
             }
 
             // Save the chapter directory
@@ -353,44 +351,47 @@ class AnimeDownloadCache(
             }
 
             rootDownloadsDirMutex.withLock {
-                val updatedRootDir = RootDirectory(storageManager.getDownloadsDirectory())
+                val updatedRootDir = RootDirectory()
 
-                updatedRootDir.sourceDirs = updatedRootDir.dir?.listFiles().orEmpty()
+                // The same source or anime can be in several storage folders
+                val sourceDirs = storageManager.getDownloadsDirectories()
+                    .flatMap { it.listFiles().orEmpty().toList() }
                     .filter { it.isDirectory && !it.name.isNullOrBlank() }
-                    .mapNotNull { dir ->
-                        val sourceId = sourceMap[dir.name!!.lowercase()]
-                        sourceId?.let { it to SourceDirectory(dir) }
-                    }
-                    .toMap()
+                    .groupBy { sourceMap[it.name!!.lowercase()] }
 
-                updatedRootDir.sourceDirs.values.map { sourceDir ->
+                updatedRootDir.sourceDirs = sourceDirs.mapNotNull { (sourceId, dirs) ->
+                    sourceId ?: return@mapNotNull null
                     async {
-                        sourceDir.animeDirs = sourceDir.dir?.listFiles().orEmpty()
+                        val animeDirs = dirs
+                            .flatMap { it.listFiles().orEmpty().toList() }
                             .filter { it.isDirectory && !it.name.isNullOrBlank() }
-                            .associate { it.name!! to AnimeDirectory(it) }
-                        sourceDir.animeDirs.values.forEach { animeDir ->
-                            val episodeDirs = animeDir.dir?.listFiles().orEmpty()
-                                .mapNotNull {
-                                    when {
-                                        // Ignore incomplete downloads
-                                        it.name?.endsWith(AnimeDownloader.TMP_DIR_SUFFIX) == true -> null
-                                        // Folder of videos
-                                        it.isDirectory -> it.name
-                                        // MP4 files
-                                        it.isFile && it.extension == "mp4" -> it.nameWithoutExtension
-                                        // MKV files
-                                        it.isFile && it.extension == "mkv" -> it.nameWithoutExtension
-                                        // Anything else is irrelevant
-                                        else -> null
+                            .groupBy { it.name!! }
+                            .mapValues { (_, animeDirs) ->
+                                val episodeDirs = animeDirs
+                                    .flatMap { it.listFiles().orEmpty().toList() }
+                                    .mapNotNull {
+                                        when {
+                                            // Ignore incomplete downloads
+                                            it.name?.endsWith(AnimeDownloader.TMP_DIR_SUFFIX) == true -> null
+                                            // Folder of videos
+                                            it.isDirectory -> it.name
+                                            // MP4 files
+                                            it.isFile && it.extension == "mp4" -> it.nameWithoutExtension
+                                            // MKV files
+                                            it.isFile && it.extension == "mkv" -> it.nameWithoutExtension
+                                            // Anything else is irrelevant
+                                            else -> null
+                                        }
                                     }
-                                }
-                                .toMutableSet()
+                                    .toMutableSet()
 
-                            animeDir.episodeDirs = episodeDirs
-                        }
+                                AnimeDirectory(animeDirs.uris(), episodeDirs)
+                            }
+                        sourceId to SourceDirectory(dirs.uris(), animeDirs)
                     }
                 }
                     .awaitAll()
+                    .toMap()
 
                 rootDownloadsDir = updatedRootDir
             }
@@ -411,7 +412,8 @@ class AnimeDownloadCache(
     }
 
     private fun getSources(): List<AnimeSource> {
-        return sourceManager.getAll() + sourceManager.getStubSources()
+        // The last one is used if several have the same name, which has to be the installed one
+        return sourceManager.getStubSources() + sourceManager.getAll()
     }
 
     private fun notifyChanges() {
@@ -448,8 +450,6 @@ class AnimeDownloadCache(
  */
 @Serializable
 private class RootDirectory(
-    @Serializable(with = UniFileAsStringSerializer::class)
-    val dir: UniFile?,
     var sourceDirs: Map<Long, SourceDirectory> = mapOf(),
 )
 
@@ -458,8 +458,8 @@ private class RootDirectory(
  */
 @Serializable
 private class SourceDirectory(
-    @Serializable(with = UniFileAsStringSerializer::class)
-    val dir: UniFile?,
+    /** The URIs of its directories, there can be one in every storage folder. */
+    var dirs: Set<String> = emptySet(),
     var animeDirs: Map<String, AnimeDirectory> = mapOf(),
 )
 
@@ -468,27 +468,9 @@ private class SourceDirectory(
  */
 @Serializable
 private class AnimeDirectory(
-    @Serializable(with = UniFileAsStringSerializer::class)
-    val dir: UniFile?,
+    /** The URIs of its directories, there can be one in every storage folder. */
+    var dirs: Set<String> = emptySet(),
     var episodeDirs: MutableSet<String> = mutableSetOf(),
 )
 
-private object UniFileAsStringSerializer : KSerializer<UniFile?> {
-    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UniFile", PrimitiveKind.STRING)
-
-    override fun serialize(encoder: Encoder, value: UniFile?) {
-        return if (value == null) {
-            encoder.encodeNull()
-        } else {
-            encoder.encodeString(value.uri.toString())
-        }
-    }
-
-    override fun deserialize(decoder: Decoder): UniFile? {
-        return if (decoder.decodeNotNullMark()) {
-            UniFile.fromUri(Injekt.get<Application>(), decoder.decodeString().toUri())
-        } else {
-            decoder.decodeNull()
-        }
-    }
-}
+private fun List<UniFile>.uris(): Set<String> = mapTo(mutableSetOf()) { it.uri.toString() }

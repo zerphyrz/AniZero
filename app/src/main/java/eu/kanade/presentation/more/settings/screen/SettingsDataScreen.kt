@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -32,6 +35,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -49,6 +53,7 @@ import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
+import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
@@ -62,8 +67,10 @@ import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
@@ -111,6 +118,7 @@ object SettingsDataScreen : SearchableSettings {
         return persistentListOf(
             getStorageLocationPref(storagePreferences = storagePreferences),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
+            getExtraFoldersGroup(storagePreferences = storagePreferences),
 
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),
@@ -122,6 +130,11 @@ object SettingsDataScreen : SearchableSettings {
     fun storageLocationPicker(
         storageDirPref: tachiyomi.core.common.preference.Preference<String>,
     ): ManagedActivityResultLauncher<Uri?, Uri?> {
+        return folderPicker { storageDirPref.set(it) }
+    }
+
+    @Composable
+    private fun folderPicker(onPick: (String) -> Unit): ManagedActivityResultLauncher<Uri?, Uri?> {
         val context = LocalContext.current
 
         return rememberLauncherForActivityResult(
@@ -144,7 +157,7 @@ object SettingsDataScreen : SearchableSettings {
                 }
 
                 UniFile.fromUri(context, uri)?.let {
-                    storageDirPref.set(it.uri.toString())
+                    onPick(it.uri.toString())
                 }
             }
         }
@@ -182,6 +195,57 @@ object SettingsDataScreen : SearchableSettings {
                     pickStorageLocation.launch(null)
                 } catch (e: ActivityNotFoundException) {
                     context.toast(MR.strings.file_picker_error)
+                }
+            },
+        )
+    }
+
+    @Composable
+    private fun getExtraFoldersGroup(storagePreferences: StoragePreferences): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val foldersPref = remember { storagePreferences.extraStorageDirectories() }
+        val folders by foldersPref.collectAsState()
+        val picker = folderPicker { foldersPref.set(foldersPref.get() + it) }
+
+        val folderItems = folders.sorted().map { folder ->
+            Preference.PreferenceItem.CustomPreference(title = folder) {
+                ExtraFolder(folder = folder, onRemove = { foldersPref.set(foldersPref.get() - folder) })
+            }
+        }
+        val addItem = Preference.PreferenceItem.TextPreference(
+            title = stringResource(AYMR.strings.pref_storage_add_folder),
+            subtitle = stringResource(AYMR.strings.pref_storage_add_folder_summary),
+            icon = Icons.Outlined.Add,
+            onClick = {
+                try {
+                    picker.launch(null)
+                } catch (e: ActivityNotFoundException) {
+                    context.toast(MR.strings.file_picker_error)
+                }
+            },
+        )
+        return Preference.PreferenceGroup(
+            title = stringResource(AYMR.strings.pref_storage_extra_folders),
+            preferenceItems = (folderItems + addItem).toPersistentList(),
+        )
+    }
+
+    @Composable
+    private fun ExtraFolder(folder: String, onRemove: () -> Unit) {
+        val context = LocalContext.current
+        val file = remember(folder) { UniFile.fromUri(context, folder.toUri()) }
+        val path = remember(file) { runCatching { file?.displayablePath }.getOrNull() ?: folder }
+        // It may be on an SD card that was removed
+        val isAvailable by produceState(true, file) {
+            value = withContext(Dispatchers.IO) { file?.exists() == true }
+        }
+        TextPreferenceWidget(
+            title = path,
+            subtitle = stringResource(AYMR.strings.pref_storage_folder_unavailable).takeUnless { isAvailable },
+            icon = Icons.Outlined.Folder,
+            widget = {
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Outlined.Close, stringResource(AYMR.strings.pref_storage_remove_folder))
                 }
             },
         )

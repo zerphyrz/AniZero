@@ -52,23 +52,24 @@ class MangaDownloadProvider(
     }
 
     /**
-     * Returns the download directory for a source if it exists.
+     * Returns the download directories for a source that exist, there can be one in every storage folder.
      *
      * @param source the source to query.
      */
-    fun findSourceDir(source: MangaSource): UniFile? {
-        return downloadsDir?.findFile(getSourceDirName(source))
+    fun findSourceDirs(source: MangaSource): List<UniFile> {
+        val name = getSourceDirName(source)
+        return storageManager.getDownloadsDirectories().mapNotNull { it.findFile(name) }
     }
 
     /**
-     * Returns the download directory for a manga if it exists.
+     * Returns the download directories for a manga that exist, there can be one in every storage folder.
      *
      * @param mangaTitle the title of the manga to query.
      * @param source the source of the manga.
      */
-    fun findMangaDir(mangaTitle: String, source: MangaSource): UniFile? {
-        val sourceDir = findSourceDir(source)
-        return sourceDir?.findFile(getMangaDirName(mangaTitle))
+    fun findMangaDirs(mangaTitle: String, source: MangaSource): List<UniFile> {
+        val name = getMangaDirName(mangaTitle)
+        return findSourceDirs(source).mapNotNull { it.findFile(name) }
     }
 
     /**
@@ -85,25 +86,45 @@ class MangaDownloadProvider(
         mangaTitle: String,
         source: MangaSource,
     ): UniFile? {
-        val mangaDir = findMangaDir(mangaTitle, source)
-        return getValidChapterDirNames(chapterName, chapterScanlator).asSequence()
-            .mapNotNull { mangaDir?.findFile(it) }
-            .firstOrNull()
+        return findChapter(chapterName, chapterScanlator, mangaTitle, source)?.chapterDir
+    }
+
+    /** A downloaded chapter, and the directories it's in. */
+    class FoundChapter(val sourceDir: UniFile, val mangaDir: UniFile, val chapterDir: UniFile)
+
+    /** The same as [findChapterDir], but also tells which of the directories of the manga it's in. */
+    fun findChapter(
+        chapterName: String,
+        chapterScanlator: String?,
+        mangaTitle: String,
+        source: MangaSource,
+    ): FoundChapter? {
+        val mangaName = getMangaDirName(mangaTitle)
+        val names = getValidChapterDirNames(chapterName, chapterScanlator).distinct()
+        return findSourceDirs(source).firstNotNullOfOrNull { sourceDir ->
+            sourceDir.findFile(mangaName)?.let { mangaDir ->
+                names.firstNotNullOfOrNull(mangaDir::findFile)?.let { FoundChapter(sourceDir, mangaDir, it) }
+            }
+        }
     }
 
     /**
-     * Returns a list of downloaded directories for the chapters that exist.
+     * Returns the directories of the manga, and those of the chapters that exist. If a chapter is in several
+     * storage folders, all of them are returned.
      *
      * @param chapters the chapters to query.
      * @param manga the manga of the chapter.
      * @param source the source of the chapter.
      */
-    fun findChapterDirs(chapters: List<Chapter>, manga: Manga, source: MangaSource): Pair<UniFile?, List<UniFile>> {
-        val mangaDir = findMangaDir(manga.title, source) ?: return null to emptyList()
-        return mangaDir to chapters.mapNotNull { chapter ->
-            getValidChapterDirNames(chapter.name, chapter.scanlator).asSequence()
-                .mapNotNull { mangaDir.findFile(it) }
-                .firstOrNull()
+    fun findChapterDirs(
+        chapters: List<Chapter>,
+        manga: Manga,
+        source: MangaSource,
+    ): Pair<List<UniFile>, List<UniFile>> {
+        val mangaDirs = findMangaDirs(manga.title, source)
+        return mangaDirs to chapters.flatMap { chapter ->
+            val names = getValidChapterDirNames(chapter.name, chapter.scanlator).distinct()
+            mangaDirs.mapNotNull { mangaDir -> names.firstNotNullOfOrNull(mangaDir::findFile) }
         }
     }
 
