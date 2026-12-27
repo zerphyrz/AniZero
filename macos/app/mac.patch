@@ -130,19 +130,6 @@ Changes to the files of the Android app, see shared-sources.gradle.kts.
 -    val context = LocalContext.current
 +    val playerTitle = stringResource(AYMR.strings.label_player_settings)
 
-@ eu/kanade/presentation/more/settings/screen/about/OpenSourceLicensesScreen.kt
--import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
-+import androidx.compose.runtime.getValue
-+import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
-+import com.mikepenz.aboutlibraries.ui.compose.m3.rememberLibraries
-
--            LibrariesContainer(
-+            val libraries by rememberLibraries {
-+                app.anizero.mac.MacContext.assets.open("aboutlibraries.json").use { it.readBytes().decodeToString() }
-+            }
-+            LibrariesContainer(
-+                libraries = libraries,
-
 @ eu/kanade/tachiyomi/data/backup/create/BackupCreator.kt
 -                dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
 +                dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename.orEmpty()) }
@@ -213,3 +200,19 @@ Changes to the files of the Android app, see shared-sources.gradle.kts.
 +                stringResource(AYMR.strings.stream_no_network).substringBefore(',').removeSuffix(".") + ".",
 +                style = MaterialTheme.typography.bodyMedium,
 +            )
+
+@ eu/kanade/presentation/more/settings/screen/SettingsAdvancedScreen.kt
+-            getBackgroundActivityGroup(),
++            // Nothing stops apps in the background
+
+-                Preference.PreferenceItem.ListPreference(
+-                    preference = extensionInstallerPref,
+-...
+-                Preference.PreferenceItem.TextPreference(
+-                    title = stringResource(MR.strings.ext_revoke_trust),
++                Preference.PreferenceItem.TextPreference(
++                    title = stringResource(MR.strings.ext_revoke_trust),
+
+@ eu/kanade/presentation/more/settings/screen/SettingsAppearanceScreen.kt
+-                    subtitle = stringResource(AYMR.strings.pref_custom_app_icon_summary),
++                    subtitle = "Pick an image to use as the logo inside the app and in the Dock",

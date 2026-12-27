@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.anizero.mac.MacFilePicker
+import java.io.File
 
 class ActivityResultContracts private constructor() {
     interface Contract<I, O> {
@@ -26,7 +27,11 @@ class ActivityResultContracts private constructor() {
     }
 
     open class CreateDocument(@Suppress("UNUSED_PARAMETER") type: String) : Contract<String, Uri?> {
-        override fun launch(input: String, onResult: (Uri?) -> Unit) = MacFilePicker.save(input, onResult)
+        override fun launch(input: String, onResult: (Uri?) -> Unit) = MacFilePicker.save(input) { uri ->
+            // The one who asks for it expects that it is there already
+            uri?.path?.let { runCatching { File(it).createNewFile() } }
+            onResult(uri)
+        }
     }
 
     /** The Mac asks by itself when it is needed. */

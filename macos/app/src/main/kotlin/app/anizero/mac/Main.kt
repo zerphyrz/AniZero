@@ -36,6 +36,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
@@ -211,6 +213,11 @@ object Main {
         }
     }
 
+    /** The one of Compose crashes with a link that isn't right. */
+    private val links = object : UriHandler {
+        override fun openUri(uri: String) = MacBridge.open(uri)
+    }
+
     @Composable
     private fun AppWindow() {
         Window(
@@ -268,8 +275,11 @@ object Main {
                 MacWindow.isVisible = window.isFocused || MacWindow.isOnScreen()
             }
         }
-        CompositionLocalProvider(LocalSystemTheme provides if (isDark) SystemTheme.Dark else SystemTheme.Light) {
-            key(AppCompatDelegate.language) {
+        CompositionLocalProvider(
+            LocalSystemTheme provides if (isDark) SystemTheme.Dark else SystemTheme.Light,
+            LocalUriHandler provides links,
+        ) {
+            Redrawn(AppCompatDelegate.language) {
                 val screen = MacActivities.open.lastOrNull()
                 // The Esc key, when there isn't a menu or a dialog that it closes. Those come after this one.
                 BackHandler(enabled = !MacLock.isLocked) { goBack() }

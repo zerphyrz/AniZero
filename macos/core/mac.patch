@@ -5,3 +5,8 @@
 -
 -        return map[Build.SUPPORTED_ABIS[0]] ?: map[null]
 +        return release.assets.firstOrNull { it.name.endsWith(".dmg") }?.downloadLink
+
+@ tachiyomi/domain/library/model/LibraryDisplayMode.kt
+-        val default = CompactGrid
++        // Java makes this before the grid, which would leave nothing here
++        val default get() = CompactGrid

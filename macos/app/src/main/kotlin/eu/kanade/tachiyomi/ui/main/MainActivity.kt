@@ -23,7 +23,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import app.anizero.mac.MacContext
 import app.anizero.mac.MacPlayers
+import app.anizero.mac.Redrawn
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
@@ -165,7 +165,7 @@ class MainActivity : FragmentActivity(MacContext.applicationContext) {
     @Composable
     fun Content() {
         CompositionLocalProvider(LocalContext provides this) {
-            key(version) {
+            Redrawn(version) {
                 TachiyomiTheme {
                     CompositionLocalProvider(
                         LocalTextStyle provides MaterialTheme.typography.bodySmall,

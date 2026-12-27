@@ -22,6 +22,7 @@ paging-common = "androidx.paging:paging-common-jvm:3.3.6"
 coroutines-swing = "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0"
 sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions-jvm", version.ref = "sqldelight" }
+aboutLibraries = "com.mikepenz:aboutlibraries-core:11.6.3"
 sqldelight-paging = { module = "app.cash.sqldelight:androidx-paging3-extensions-jvm", version.ref = "sqldelight" }
 sqlite-jdbc = "org.xerial:sqlite-jdbc:3.50.3.0"
 commons-compress = "org.apache.commons:commons-compress:1.28.0"

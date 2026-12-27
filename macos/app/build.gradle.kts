@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.time.Instant
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -58,6 +59,9 @@ abstract class ResourceList : DefaultTask() {
 
     @get:Input
     abstract val versionCode: Property<String>
+
+    @get:Input
+    abstract val buildTime: Property<String>
 
     @TaskAction
     fun write() {
@@ -157,7 +161,7 @@ abstract class ResourceList : DefaultTask() {
                 const val FLAVOR = "standard"
                 const val COMMIT_COUNT = "${versionCode.get()}"
                 const val COMMIT_SHA = ""
-                const val BUILD_TIME = ""
+                const val BUILD_TIME = "${buildTime.get()}"
                 const val UPDATER_ENABLED = true
             }
 
@@ -176,6 +180,9 @@ val resourceList = tasks.register<ResourceList>("resourceList") {
     files = layout.buildDirectory.dir("resource-list/files")
     version = appVersion
     versionCode = appVersionCode
+    // Of the last change, so that building it again gives the same app
+    buildTime = providers.exec { commandLine("git", "log", "-1", "--format=%ct") }.standardOutput.asText
+        .map { Instant.ofEpochSecond(it.trim().toLong()).toString() }
 }
 
 val assets = tasks.register<Sync>("assets") {
@@ -216,6 +223,9 @@ configurations.runtimeClasspath {
     // Only for pictures in SVG files, which there are none of
     exclude(group = "org.apache.xmlgraphics")
     exclude(group = "xml-apis")
+    // Older ones of what is there already, SQLDelight asks for them
+    exclude(group = "app.cash.paging")
+    exclude(group = "androidx.paging", module = "paging-common")
 }
 
 dependencies {
@@ -238,7 +248,7 @@ dependencies {
 
     implementation(libs.disklrucache)
     implementation(libs.bundles.richtext)
-    implementation(libs.aboutLibraries.compose)
+    implementation(mac.aboutLibraries)
     implementation(libs.bundles.voyager)
     implementation(libs.compose.materialmotion)
     implementation(libs.swipe)
