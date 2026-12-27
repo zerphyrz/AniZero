@@ -10,6 +10,17 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.4.1] - 2026-12-27
+
+### Fixed
+
+- Devices that share their anime are found in normal Wi-Fi networks, not only through the hotspot. They look for each other in both directions now, devices with sleeping Wi-Fi get more time to answer, and larger networks are searched as well
+- When a device can't be reached, the app says why and what to do, for example when the router keeps devices apart
+
+### Removed
+
+- The loading circle in the Streaming tab
+
 ## [v1.4.0] - 2026-12-26
 
 ### Added

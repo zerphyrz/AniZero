@@ -693,6 +693,8 @@
     <string name="stream_watch">Watch from another device</string>
     <string name="stream_searching">Looking for devices…</string>
     <string name="stream_searching_summary">Turn on “Share my anime” on the other device. Both have to be in the same Wi-Fi.</string>
+    <string name="stream_not_found">No device found yet</string>
+    <string name="stream_not_found_summary">Turn on “Share my anime” on the other device, in the same Wi-Fi. If it\'s on, the router may keep devices apart, like many guest networks do. Use the hotspot below on the other device then.</string>
     <string name="stream_device_available">Ready to watch</string>
     <string name="stream_device_pair">Tap and enter its PIN</string>
     <string name="stream_device_offline">Not sharing right now</string>
@@ -701,6 +703,8 @@
     <string name="stream_enter_address">Enter address</string>
     <string name="stream_enter_address_hint">Shown on the other device, like 192.168.1.5</string>
     <string name="stream_address_failed">No device is sharing anime at this address</string>
+    <string name="stream_address_blocked">No answer from this address. If the other device is sharing, the router probably keeps devices apart (“AP isolation” in its settings). Turn that off, or use the hotspot.</string>
+    <string name="stream_address_other_network">This address belongs to another network. Connect both devices to the same Wi-Fi, or use the hotspot.</string>
     <string name="stream_enter_pin">Enter the PIN shown on the other device</string>
     <string name="stream_connect">Connect</string>
     <string name="stream_wrong_pin">Wrong PIN</string>

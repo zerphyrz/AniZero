@@ -4,10 +4,9 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.os.Build
 import androidx.core.content.getSystemService
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
@@ -15,28 +14,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
-import java.io.IOException
-import java.net.InetSocketAddress
+import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
 data class FoundStreamDevice(val info: StreamInfo, val address: StreamAddress)
 
 /**
- * Finds the devices that share their anime. They announce themselves, but many routers and phones don't
- * pass that on, so the ones that were used before, the router (the device itself in a hotspot) and then
- * every address of the network are asked as well.
+ * Finds the devices that share their anime. They announce themselves in two ways, but many routers and
+ * phones don't pass that on, so the ones that were used before, the router (the device itself in a hotspot)
+ * and then every address of the network are asked as well.
  */
 class StreamDiscovery(
     private val context: Context,
@@ -48,31 +47,55 @@ class StreamDiscovery(
     /** Emits all that can be reached, again and again. */
     fun devices(): Flow<List<FoundStreamDevice>> = channelFlow {
         val candidates = ConcurrentHashMap.newKeySet<StreamAddress>()
-        val wake = Channel<Unit>(Channel.CONFLATED)
-        launch {
-            announced().collect {
-                if (candidates.add(it)) wake.trySend(Unit)
-            }
-        }
-        launch {
-            delay(SCAN_DELAY)
-            while (true) {
-                candidates.addAll(scan())
-                wake.trySend(Unit)
-                delay(SCAN_INTERVAL)
-            }
-        }
+        val lock = Mutex()
+        val known = mutableMapOf<StreamAddress, FoundStreamDevice>()
         val misses = mutableMapOf<StreamAddress, Int>()
-        var known = emptyMap<StreamAddress, FoundStreamDevice>()
+
+        suspend fun show() {
+            // Not by its ID, a device that got the app data of this one has the same
+            val own = StreamNetwork.addresses().map { it.hostAddress } + "127.0.0.1"
+            send(known.values.filter { it.address.host !in own }.distinctBy { it.info.id })
+        }
+
+        suspend fun probe(address: StreamAddress) {
+            val info = client.info(address)
+            lock.withLock {
+                if (info != null) {
+                    misses.remove(address)
+                    known[address] = FoundStreamDevice(info, address)
+                    // The others may take longer
+                    show()
+                } else if (address in known) {
+                    // One lost answer doesn't mean that it's gone
+                    misses[address] = (misses[address] ?: 0) + 1
+                    if (misses.getValue(address) >= MAX_MISSES) known.remove(address)
+                }
+            }
+        }
+
+        fun add(address: StreamAddress) {
+            if (candidates.add(address)) launch { probe(address) }
+        }
+        launch { StreamBeacon(network).find().collect(::add) }
+        launch {
+            // What was started in one network doesn't find anything in the next one
+            networkChanges().collectLatest {
+                coroutineScope {
+                    launch { announced().collect(::add) }
+                    delay(SCAN_DELAY)
+                    while (true) {
+                        scan(::add)
+                        delay(SCAN_INTERVAL)
+                    }
+                }
+            }
+        }
         while (true) {
             candidates += preferences.devices().get().map { StreamAddress(it.host, it.port) }
             candidates += network.gateways().map { StreamAddress(it, STREAM_PORT) }
-            val found = probe(candidates.toList()).associateBy { it.address }
-            // One lost answer doesn't mean that it's gone
-            known.keys.forEach { misses[it] = if (it in found) 0 else (misses[it] ?: 0) + 1 }
-            known = known.filterKeys { (misses[it] ?: 0) < MAX_MISSES } + found
-            send(known.values.filter { it.info.id != preferences.ownId }.distinctBy { it.info.id })
-            withTimeoutOrNull(PROBE_INTERVAL) { wake.receive() }
+            coroutineScope { candidates.toList().forEach { launch { probe(it) } } }
+            lock.withLock { show() }
+            delay(PROBE_INTERVAL)
         }
     }.flowOn(Dispatchers.IO)
 
@@ -100,38 +123,28 @@ class StreamDiscovery(
         failedLocates.remove(id)
     }
 
-    private suspend fun probe(addresses: List<StreamAddress>): List<FoundStreamDevice> = coroutineScope {
-        addresses.map { address ->
-            async { client.info(address)?.let { FoundStreamDevice(it, address) } }
-        }.awaitAll().filterNotNull()
-    }
+    private fun networkChanges() = flow {
+        while (true) {
+            emit(StreamNetwork.localAddresses())
+            delay(NETWORK_INTERVAL)
+        }
+    }.distinctUntilChanged()
 
-    /** @return the devices in the networks this one is in that have something at the port of the app. */
-    private suspend fun scan(): List<StreamAddress> = coroutineScope {
-        val limit = Semaphore(MAX_CONNECTIONS)
-        StreamNetwork.addresses()
-            .flatMap { own ->
-                val prefix = own.hostAddress!!.substringBeforeLast('.')
-                (1..254).map { "$prefix.$it" }.filter { it != own.hostAddress }
-            }
-            .distinct()
-            .map { host ->
-                async {
-                    limit.withPermit { StreamAddress(host, STREAM_PORT).takeIf { isOpen(host) } }
+    /** Looks for devices in the same networks that have something at the port of the app. */
+    private suspend fun scan(onFound: (StreamAddress) -> Unit) = coroutineScope {
+        StreamNetwork.localAddresses().forEach { own ->
+            val probe = network.prober(own, SCAN_TIMEOUT_MS)
+            own.neighbors().forEach { host ->
+                launch(scanDispatcher) {
+                    val address = StreamAddress(host, STREAM_PORT)
+                    if (probe(address) == StreamNetwork.Reach.OPEN) onFound(address)
                 }
             }
-            .awaitAll()
-            .filterNotNull()
+        }
     }
 
-    private fun isOpen(host: String): Boolean = try {
-        network.client.socketFactory.createSocket().use {
-            it.connect(InetSocketAddress(host, STREAM_PORT), SCAN_TIMEOUT_MS)
-        }
-        true
-    } catch (_: IOException) {
-        false
-    }
+    /** Most of them only wait. */
+    private val scanDispatcher = Dispatchers.IO.limitedParallelism(MAX_CONNECTIONS)
 
     /** The addresses of devices that announce themselves with [StreamAnnouncer]. */
     @Suppress("DEPRECATION")
@@ -161,17 +174,16 @@ class StreamDiscovery(
         launch {
             // Only one can be asked for its address at a time
             for (service in services) {
-                val result = Channel<StreamAddress?>(1)
+                val result = Channel<List<StreamAddress>>(1)
                 try {
                     nsdManager?.resolveService(
                         service,
                         object : NsdManager.ResolveListener {
                             override fun onResolveFailed(service: NsdServiceInfo, error: Int) {
-                                result.trySend(null)
+                                result.trySend(emptyList())
                             }
                             override fun onServiceResolved(service: NsdServiceInfo) {
-                                val host = service.host?.hostAddress?.takeIf { ':' !in it }
-                                result.trySend(host?.let { StreamAddress(it, service.port) })
+                                result.trySend(service.ipv4Hosts().map { StreamAddress(it, service.port) })
                             }
                         },
                     )
@@ -179,7 +191,7 @@ class StreamDiscovery(
                     logcat(LogPriority.WARN, e) { "Failed to get the address of a device" }
                     continue
                 }
-                withTimeoutOrNull(RESOLVE_TIMEOUT) { result.receive() }?.let { send(it) }
+                withTimeoutOrNull(RESOLVE_TIMEOUT) { result.receive() }?.forEach { send(it) }
             }
         }
         awaitClose {
@@ -192,16 +204,34 @@ class StreamDiscovery(
         }
     }
 
+    /** Android often only gives the IPv6 address, which can't be used without more information. */
+    @Suppress("DEPRECATION")
+    private fun NsdServiceInfo.ipv4Hosts(): List<String> {
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            hostAddresses
+        } else {
+            listOfNotNull(host)
+        }
+        val announced = attributes[StreamAnnouncer.ADDRESSES]?.let(::String).orEmpty().split(',')
+        return (resolved.filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress } + announced)
+            .filter { IPV4.matches(it) }
+            .distinct()
+    }
+
     private companion object {
-        val SCAN_DELAY = 2.seconds
-        val SCAN_INTERVAL = 25.seconds
+        val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+        val NETWORK_INTERVAL = 3.seconds
+        val SCAN_DELAY = 1.seconds
+        val SCAN_INTERVAL = 30.seconds
         val PROBE_INTERVAL = 5.seconds
         val RESOLVE_TIMEOUT = 5.seconds
-        val LOCATE_TIMEOUT = 12.seconds
+        val LOCATE_TIMEOUT = 15.seconds
         const val LOCATE_PAUSE = 30_000L
         const val MAX_MISSES = 2
-        const val MAX_CONNECTIONS = 48
-        const val SCAN_TIMEOUT_MS = 500
+        const val MAX_CONNECTIONS = 96
+
+        /** Enough for devices whose Wi-Fi sleeps between messages. */
+        const val SCAN_TIMEOUT_MS = 2000
     }
 }
 
@@ -211,12 +241,13 @@ class StreamAnnouncer(context: Context) {
     private val nsdManager = context.getSystemService<NsdManager>()
     private var listener: NsdManager.RegistrationListener? = null
 
-    fun start(name: String, port: Int) {
+    fun start(name: String, port: Int, addresses: List<String>) {
         stop()
         val service = NsdServiceInfo().apply {
             serviceName = "AniZero $name".take(MAX_NAME_LENGTH)
             serviceType = TYPE
             setPort(port)
+            setAttribute(ADDRESSES, addresses.take(MAX_ADDRESSES).joinToString(","))
         }
         val newListener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(service: NsdServiceInfo) = Unit
@@ -245,6 +276,8 @@ class StreamAnnouncer(context: Context) {
 
     companion object {
         const val TYPE = "_anizero._tcp"
+        const val ADDRESSES = "ip"
+        private const val MAX_ADDRESSES = 5
         private const val MAX_NAME_LENGTH = 40
     }
 }

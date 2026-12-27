@@ -51,6 +51,7 @@ class StreamShareService : Service() {
     )
 
     private val preferences: StreamPreferences by injectLazy()
+    private val network: StreamNetwork by injectLazy()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val hotspot by lazy { StreamHotspot(applicationContext) }
@@ -60,6 +61,7 @@ class StreamShareService : Service() {
     private var server: StreamServer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun onBind(intent: Intent?) = null
 
@@ -139,17 +141,29 @@ class StreamShareService : Service() {
             ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AniZero:share")
             ?.apply { acquire() }
 
+        // Questions of devices that look for this one are dropped without it on many devices
+        multicastLock = applicationContext.getSystemService<WifiManager>()
+            ?.createMulticastLock("AniZero:share")
+            ?.apply { acquire() }
+
         _state.value = State(isOn = true, pin = access.pin())
         library.state.onEach { library -> _state.update { it.copy(library = library) } }.launchIn(scope)
         hotspot.state.onEach { hotspot -> _state.update { it.copy(hotspot = hotspot) } }.launchIn(scope)
         preferences.folders().changes().drop(1).onEach { library.refresh(restart = true) }.launchIn(scope)
         library.refresh()
-        announcer.start(info.name, started.listeningPort)
+        StreamBeacon(network).share(scope, started.listeningPort)
 
         scope.launch {
+            var announced: List<String>? = null
             while (true) {
-                val addresses = StreamNetwork.addresses().map { "http://${it.hostAddress}:${started.listeningPort}" }
-                _state.update { it.copy(addresses = addresses) }
+                val addresses = StreamNetwork.addresses().mapNotNull { it.hostAddress }
+                if (addresses != announced) {
+                    announced = addresses
+                    announcer.start(info.name, started.listeningPort, addresses)
+                    _state.update { state ->
+                        state.copy(addresses = addresses.map { "http://$it:${started.listeningPort}" })
+                    }
+                }
                 if (System.currentTimeMillis() - started.lastUsed > IDLE_TIMEOUT.inWholeMilliseconds) {
                     // It was forgotten, and keeps the device awake
                     stopSelf()
@@ -196,6 +210,7 @@ class StreamShareService : Service() {
         server = null
         wakeLock?.takeIf { it.isHeld }?.release()
         wifiLock?.takeIf { it.isHeld }?.release()
+        multicastLock?.takeIf { it.isHeld }?.release()
         _state.update { State(hasFailed = it.hasFailed) }
         super.onDestroy()
     }

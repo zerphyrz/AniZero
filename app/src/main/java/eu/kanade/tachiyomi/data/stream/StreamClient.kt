@@ -34,8 +34,9 @@ data class StreamAddress(val host: String, val port: Int) {
 class StreamClient(client: OkHttpClient) {
 
     private val probeClient = client.newBuilder()
-        .connectTimeout(1500, TimeUnit.MILLISECONDS)
-        .callTimeout(4, TimeUnit.SECONDS)
+        // A phone whose Wi-Fi sleeps between messages can take a second for each answer
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(8, TimeUnit.SECONDS)
         .build()
 
     /** @return null if there's no device that shares something at [address]. */

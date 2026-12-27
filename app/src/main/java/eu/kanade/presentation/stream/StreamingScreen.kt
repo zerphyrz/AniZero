@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,12 +127,21 @@ fun StreamingScreen(
                 )
             }
             if (found.isEmpty()) {
+                // The other device is the one that looks while this one shares
+                val isHardToFind = state.isHardToFind && !share.isOn
                 item(key = "searching") {
                     TextPreferenceWidget(
-                        title = stringResource(AYMR.strings.stream_searching),
-                        subtitle = stringResource(AYMR.strings.stream_searching_summary),
+                        title = stringResource(
+                            if (isHardToFind) AYMR.strings.stream_not_found else AYMR.strings.stream_searching,
+                        ),
+                        subtitle = stringResource(
+                            if (isHardToFind) {
+                                AYMR.strings.stream_not_found_summary
+                            } else {
+                                AYMR.strings.stream_searching_summary
+                            },
+                        ),
                         icon = Icons.Outlined.Cast,
-                        widget = { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) },
                     )
                 }
             }

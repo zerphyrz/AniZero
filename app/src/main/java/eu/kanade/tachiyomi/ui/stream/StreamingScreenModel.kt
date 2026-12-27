@@ -14,10 +14,16 @@ import eu.kanade.tachiyomi.data.stream.StreamAddress
 import eu.kanade.tachiyomi.data.stream.StreamClient
 import eu.kanade.tachiyomi.data.stream.StreamDevice
 import eu.kanade.tachiyomi.data.stream.StreamDiscovery
+import eu.kanade.tachiyomi.data.stream.StreamNetwork
 import eu.kanade.tachiyomi.data.stream.StreamPreferences
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.core.common.util.lang.launchIO
@@ -26,11 +32,15 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.net.Inet4Address
+import java.net.InetAddress
+import kotlin.time.Duration.Companion.seconds
 
 class StreamingScreenModel(
     private val context: Application = Injekt.get(),
     private val preferences: StreamPreferences = Injekt.get(),
     private val discovery: StreamDiscovery = Injekt.get(),
+    private val network: StreamNetwork = Injekt.get(),
     private val client: StreamClient = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
 ) : StateScreenModel<StreamingScreenModel.State>(State()) {
@@ -50,7 +60,16 @@ class StreamingScreenModel(
     }
 
     /** Runs while the screen is shown, looking for devices all the time would empty the battery. */
-    suspend fun search() {
+    suspend fun search() = coroutineScope {
+        launch {
+            state.map { it.found.isNullOrEmpty() }.distinctUntilChanged().collectLatest { isEmpty ->
+                mutableState.update { it.copy(isHardToFind = false) }
+                if (isEmpty) {
+                    delay(HARD_TO_FIND)
+                    mutableState.update { it.copy(isHardToFind = true) }
+                }
+            }
+        }
         discovery.devices().collectLatest { found ->
             found.forEach { device ->
                 val known = preferences.device(device.info.id) ?: return@forEach
@@ -91,13 +110,26 @@ class StreamingScreenModel(
         screenModelScope.launchIO {
             val address = StreamAddress.parse(text)
             val info = address?.let { client.info(it) }
+            val reason = if (info == null) unreachableReason(address) else null
             mutableState.update { state ->
                 when {
                     state.dialog != dialog -> state // Closed in the meantime
-                    info == null -> state.copy(dialog = Dialog.Address(error = AYMR.strings.stream_address_failed))
+                    info == null -> state.copy(dialog = Dialog.Address(error = reason))
                     else -> state.copy(dialog = Dialog.Pin(FoundStreamDevice(info, address)))
                 }
             }
+        }
+    }
+
+    /** Many routers keep devices away from each other, which can't be told from a wrong address otherwise. */
+    private fun unreachableReason(address: StreamAddress?): StringResource {
+        val host = address?.host?.takeIf(IPV4::matches) ?: return AYMR.strings.stream_address_failed
+        val isSameNetwork = StreamNetwork.localAddresses().any { InetAddress.getByName(host) as Inet4Address in it }
+        return when {
+            network.reach(address, REACH_TIMEOUT_MS) != StreamNetwork.Reach.SILENT ->
+                AYMR.strings.stream_address_failed
+            isSameNetwork -> AYMR.strings.stream_address_blocked
+            else -> AYMR.strings.stream_address_other_network
         }
     }
 
@@ -150,9 +182,17 @@ class StreamingScreenModel(
         val known: List<StreamDevice> = emptyList(),
         /** null until the first search is done. */
         val found: List<FoundStreamDevice>? = null,
+        /** Nothing was found for a while. */
+        val isHardToFind: Boolean = false,
         val folders: List<Folder> = emptyList(),
         val dialog: Dialog? = null,
         /** The source of the device that was just added. */
         val opened: Long? = null,
     )
+
+    private companion object {
+        val HARD_TO_FIND = 20.seconds
+        const val REACH_TIMEOUT_MS = 3000
+        val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+    }
 }
