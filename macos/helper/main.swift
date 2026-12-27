@@ -12,7 +12,7 @@ let output = NSLock()
 func send(_ type: String, _ values: Message = [:]) {
     var message = values
     message["type"] = type
-    guard var line = try? JSONSerialization.data(withJSONObject: message) else { return }
+    guard JSONSerialization.isValidJSONObject(message), var line = try? JSONSerialization.data(withJSONObject: message) else { return }
     line.append(10)
     output.lock()
     defer { output.unlock() }
@@ -22,7 +22,8 @@ func send(_ type: String, _ values: Message = [:]) {
 
 /// The value as JSON, also when it's only a text or a number.
 func json(_ value: Any?) -> String {
-    guard let value, let data = try? JSONSerialization.data(withJSONObject: [value]),
+    // Dates and numbers like NaN would end this program
+    guard let value, JSONSerialization.isValidJSONObject([value]), let data = try? JSONSerialization.data(withJSONObject: [value]),
           let text = String(data: data, encoding: .utf8) else { return "null" }
     return String(text.dropFirst().dropLast())
 }
@@ -253,7 +254,9 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         var headers = body["headers"] as? [String: String] ?? [:]
         // WebKit adds these later, Android has them already
         headers["User-Agent"] = headers["User-Agent"] ?? view.customUserAgent
-        if headers["Referer"] == nil, let page = message.frameInfo.request.url, page.scheme?.hasPrefix("http") == true {
+        // Some frames have no request, although it isn't optional
+        let request = message.frameInfo.value(forKey: "request") as? NSURLRequest
+        if headers["Referer"] == nil, let page = request?.url, page.scheme?.hasPrefix("http") == true {
             headers["Referer"] = page.absoluteString
         }
         send("request", ["url": url, "method": body["method"] ?? "GET", "headers": headers, "main": "false"])
