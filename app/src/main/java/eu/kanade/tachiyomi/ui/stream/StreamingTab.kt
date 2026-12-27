@@ -32,6 +32,8 @@ import eu.kanade.tachiyomi.data.stream.StreamShareService
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.util.system.DedicatedDevice
+import eu.kanade.tachiyomi.util.system.disableBatteryOptimization
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
@@ -115,6 +117,19 @@ data object StreamingTab : Tab {
                     context.startActivity(Intent(Settings.ACTION_SETTINGS))
                 }
             },
+            onAlwaysOnChange = {
+                screenModel.setAlwaysOn(it)
+                if (it) {
+                    StreamShareService.start(context)
+                    context.disableBatteryOptimization()
+                }
+            },
+            onStayAwakeChange = screenModel::setStayAwake,
+            onHomeChange = {
+                screenModel.setCanBeHome(it)
+                if (it) DedicatedDevice.openHomeSettings(context)
+            },
+            onShowApps = screenModel::showApps,
             onOpenDevice = { open(it.sourceId) },
             onAddDevice = { screenModel.setDialog(StreamingScreenModel.Dialog.Pin(it)) },
             onForgetDevice = { screenModel.setDialog(StreamingScreenModel.Dialog.Forget(it)) },
@@ -128,6 +143,7 @@ data object StreamingTab : Tab {
             onPin = screenModel::pair,
             onForget = screenModel::forget,
             onNewPin = { StreamShareService.newPin(context) },
+            onOpenApp = { DedicatedDevice.open(context, it) },
         )
 
         LaunchedEffect(state.opened) {

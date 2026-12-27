@@ -16,11 +16,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -57,6 +61,7 @@ import eu.kanade.tachiyomi.data.stream.StreamHotspot
 import eu.kanade.tachiyomi.data.stream.StreamShareService
 import eu.kanade.tachiyomi.ui.stream.StreamingScreenModel
 import eu.kanade.tachiyomi.ui.stream.StreamingScreenModel.Dialog
+import eu.kanade.tachiyomi.util.system.DedicatedDevice
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -77,6 +82,10 @@ fun StreamingScreen(
     onRemoveFolder: (String) -> Unit,
     onHotspotChange: (Boolean) -> Unit,
     onOpenHotspotSettings: () -> Unit,
+    onAlwaysOnChange: (Boolean) -> Unit,
+    onStayAwakeChange: (Boolean) -> Unit,
+    onHomeChange: (Boolean) -> Unit,
+    onShowApps: () -> Unit,
     onOpenDevice: (StreamDevice) -> Unit,
     onAddDevice: (FoundStreamDevice) -> Unit,
     onForgetDevice: (StreamDevice) -> Unit,
@@ -219,6 +228,46 @@ fun StreamingScreen(
                 }
                 else -> {}
             }
+
+            item(key = "dedicated") { PreferenceGroupHeader(stringResource(AYMR.strings.stream_dedicated)) }
+            item(key = "always-on") {
+                SwitchPreferenceWidget(
+                    title = stringResource(AYMR.strings.stream_always_on),
+                    subtitle = stringResource(AYMR.strings.stream_always_on_summary),
+                    icon = Icons.Outlined.PowerSettingsNew,
+                    checked = state.isAlwaysOn,
+                    onCheckedChanged = onAlwaysOnChange,
+                )
+            }
+            if (state.isAlwaysOn) {
+                item(key = "stay-awake") {
+                    SwitchPreferenceWidget(
+                        title = stringResource(AYMR.strings.stream_stay_awake),
+                        subtitle = stringResource(AYMR.strings.stream_stay_awake_summary),
+                        icon = Icons.Outlined.LightMode,
+                        checked = state.isStayingAwake,
+                        onCheckedChanged = onStayAwakeChange,
+                    )
+                }
+            }
+            item(key = "home") {
+                SwitchPreferenceWidget(
+                    title = stringResource(AYMR.strings.stream_home),
+                    subtitle = stringResource(AYMR.strings.stream_home_summary),
+                    icon = Icons.Outlined.Home,
+                    checked = state.canBeHome,
+                    onCheckedChanged = onHomeChange,
+                )
+            }
+            if (state.canBeHome) {
+                item(key = "apps") {
+                    TextPreferenceWidget(
+                        title = stringResource(AYMR.strings.stream_open_app),
+                        icon = Icons.Outlined.Apps,
+                        onPreferenceClick = onShowApps,
+                    )
+                }
+            }
         }
     }
 }
@@ -315,6 +364,7 @@ fun StreamingDialogs(
     onPin: (FoundStreamDevice, String) -> Unit,
     onForget: (StreamDevice) -> Unit,
     onNewPin: () -> Unit,
+    onOpenApp: (DedicatedDevice.App) -> Unit,
 ) {
     when (dialog) {
         is Dialog.Address -> InputDialog(
@@ -347,6 +397,26 @@ fun StreamingDialogs(
             text = stringResource(AYMR.strings.stream_new_pin_confirm),
             onDismiss = onDismiss,
             onConfirm = onNewPin,
+        )
+        is Dialog.Apps -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(AYMR.strings.stream_open_app)) },
+            text = {
+                ScrollbarLazyColumn {
+                    items(dialog.apps, key = { it.component.flattenToString() }) { app ->
+                        TextPreferenceWidget(
+                            title = app.name,
+                            onPreferenceClick = {
+                                onOpenApp(app)
+                                onDismiss()
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_cancel)) }
+            },
         )
         null -> {}
     }

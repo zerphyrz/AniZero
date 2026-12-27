@@ -10,6 +10,19 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.6.0] - 2026-12-27
+
+### Added
+
+- Dedicated device: turns an old phone into a place for your anime, in the Streaming tab
+  - Always share: starts sharing after a restart and doesn't stop after three hours. The device sleeps while nobody watches, and wakes up when another one connects. If yours can't be reached then, turn on Stay awake
+  - Use as home screen: shows the app instead of the launcher. Other apps can still be opened from the Streaming tab
+- A guide and a script to set up an OPPO Reno4 F for it, in `docs/vault`
+
+### Fixed
+
+- Sharing doesn't stop anymore while a single video is sent for longer than three hours
+
 ## [v1.5.0] - 2026-12-27
 
 ### Added

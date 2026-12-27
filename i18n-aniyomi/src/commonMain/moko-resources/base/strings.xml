@@ -695,6 +695,14 @@
     <string name="stream_hotspot_failed">This device couldn\'t open the hotspot. Turn on its normal hotspot instead, streaming works with it too. On Android 12 and older, location has to be on.</string>
     <string name="stream_hotspot_settings">Open settings</string>
     <string name="stream_hotspot_permission">The hotspot can\'t be opened without this permission</string>
+    <string name="stream_dedicated">Dedicated device</string>
+    <string name="stream_always_on">Always share</string>
+    <string name="stream_always_on_summary">For a device that is only there to share. Starts after a restart, doesn\'t stop by itself, and sleeps while nobody watches.</string>
+    <string name="stream_stay_awake">Stay awake</string>
+    <string name="stream_stay_awake_summary">Turn this on if other devices can\'t reach this one after a while. Uses more power.</string>
+    <string name="stream_home">Use as home screen</string>
+    <string name="stream_home_summary">Choose AniZero in the settings that open. It\'s shown when the device starts and instead of the launcher.</string>
+    <string name="stream_open_app">Open another app</string>
     <string name="stream_watch">Watch from another device</string>
     <string name="stream_searching">Looking for devices…</string>
     <string name="stream_searching_summary">Turn on “Share my anime” on the other device. Both have to be in the same Wi-Fi.</string>

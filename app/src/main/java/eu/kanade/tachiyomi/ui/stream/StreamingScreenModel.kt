@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.data.stream.StreamDevice
 import eu.kanade.tachiyomi.data.stream.StreamDiscovery
 import eu.kanade.tachiyomi.data.stream.StreamNetwork
 import eu.kanade.tachiyomi.data.stream.StreamPreferences
+import eu.kanade.tachiyomi.util.system.DedicatedDevice
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -43,12 +44,22 @@ class StreamingScreenModel(
     private val network: StreamNetwork = Injekt.get(),
     private val client: StreamClient = Injekt.get(),
     private val sourceManager: AnimeSourceManager = Injekt.get(),
-) : StateScreenModel<StreamingScreenModel.State>(State()) {
+) : StateScreenModel<StreamingScreenModel.State>(State(canBeHome = DedicatedDevice.canBeHome(context))) {
 
     init {
         screenModelScope.launchIO {
             preferences.devices().changes().collectLatest { devices ->
                 mutableState.update { it.copy(known = devices) }
+            }
+        }
+        screenModelScope.launchIO {
+            preferences.alwaysOn().changes().collectLatest { isOn ->
+                mutableState.update { it.copy(isAlwaysOn = isOn) }
+            }
+        }
+        screenModelScope.launchIO {
+            preferences.stayAwake().changes().collectLatest { isOn ->
+                mutableState.update { it.copy(isStayingAwake = isOn) }
             }
         }
         screenModelScope.launchIO {
@@ -97,6 +108,21 @@ class StreamingScreenModel(
     fun removeFolder(uri: String) {
         // The permission stays, the storage location or another feature may need it
         preferences.folders().set(preferences.folders().get() - uri)
+    }
+
+    fun setAlwaysOn(enabled: Boolean) = preferences.alwaysOn().set(enabled)
+
+    fun setStayAwake(enabled: Boolean) = preferences.stayAwake().set(enabled)
+
+    fun setCanBeHome(enabled: Boolean) {
+        DedicatedDevice.setCanBeHome(context, enabled)
+        mutableState.update { it.copy(canBeHome = enabled) }
+    }
+
+    fun showApps() {
+        screenModelScope.launchIO {
+            setDialog(Dialog.Apps(DedicatedDevice.apps(context)))
+        }
     }
 
     fun forget(device: StreamDevice) = preferences.removeDevice(device.id)
@@ -176,6 +202,7 @@ class StreamingScreenModel(
         ) : Dialog
         data class Forget(val device: StreamDevice) : Dialog
         data object NewPin : Dialog
+        data class Apps(val apps: List<DedicatedDevice.App>) : Dialog
     }
 
     data class State(
@@ -185,6 +212,9 @@ class StreamingScreenModel(
         /** Nothing was found for a while. */
         val isHardToFind: Boolean = false,
         val folders: List<Folder> = emptyList(),
+        val isAlwaysOn: Boolean = false,
+        val isStayingAwake: Boolean = false,
+        val canBeHome: Boolean = false,
         val dialog: Dialog? = null,
         /** The source of the device that was just added. */
         val opened: Long? = null,

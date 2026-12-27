@@ -56,6 +56,10 @@ Builds are signed with a temporary debug key unless these repository secrets are
 | `ALIAS` | Name of the key |
 | `KEY_PASSWORD` | Password of the key |
 
+## Using an old phone as a server
+
+*Streaming > Dedicated device* makes a phone share your anime all the time, and shows the app instead of the launcher. There's a [guide for the OPPO Reno4 F](./docs/vault), and its script works with other phones too.
+
 ## Credits
 
 AniZero is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi), which is based on [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi. Thank you to [everyone who contributed](https://github.com/aniyomiorg/aniyomi/graphs/contributors) to them. The parallel downloads are based on those of [Animetail](https://github.com/Animetailapp/Animetail).

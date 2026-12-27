@@ -25,8 +25,8 @@ import kotlin.time.Duration.Companion.seconds
  */
 class StreamBeacon(private val network: StreamNetwork) {
 
-    /** Runs until it's cancelled, on the device that shares at [port]. */
-    fun share(scope: CoroutineScope, port: Int) {
+    /** Runs until it's cancelled, on the device that shares at [port]. Says nothing while it isn't awake. */
+    fun share(scope: CoroutineScope, port: Int, isAwake: () -> Boolean) {
         val answer = "$ANSWER$port".toByteArray()
         scope.launch(Dispatchers.IO) {
             listen(ASK_PORT) { packet ->
@@ -35,7 +35,7 @@ class StreamBeacon(private val network: StreamNetwork) {
         }
         scope.launch(Dispatchers.IO) {
             while (true) {
-                broadcast(answer, ANSWER_PORT)
+                if (isAwake()) broadcast(answer, ANSWER_PORT)
                 delay(INTERVAL)
             }
         }

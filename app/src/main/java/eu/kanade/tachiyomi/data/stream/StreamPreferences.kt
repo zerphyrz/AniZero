@@ -43,6 +43,12 @@ class StreamPreferences(private val preferenceStore: PreferenceStore) {
     /** Shared in addition to the local anime and downloads. */
     fun folders() = preferenceStore.getStringSet(Preference.appStateKey("stream_folders"), emptySet())
 
+    /** Shares all the time, also after a restart, and only stops when it's turned off. */
+    fun alwaysOn() = preferenceStore.getBoolean(Preference.appStateKey("stream_always_on"), false)
+
+    /** Some devices can't be reached anymore when they sleep. */
+    fun stayAwake() = preferenceStore.getBoolean(Preference.appStateKey("stream_stay_awake"), false)
+
     fun devices() = preferenceStore.getObject(
         key = Preference.appStateKey("stream_devices"),
         defaultValue = emptyList<StreamDevice>(),

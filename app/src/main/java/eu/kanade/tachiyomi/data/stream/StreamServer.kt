@@ -4,6 +4,7 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.serialization.encodeToString
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.URLEncoder
 
@@ -17,6 +18,8 @@ class StreamServer(
     private val access: StreamAccess,
     private val library: Library,
     private val texts: StreamWebPages.Texts,
+    /** Called for every request and while something is sent. */
+    private val onUse: () -> Unit = {},
 ) : NanoHTTPD(port) {
 
     interface Library {
@@ -32,6 +35,7 @@ class StreamServer(
         private set
 
     override fun serve(session: IHTTPSession): Response {
+        onUse()
         val response = try {
             route(session)
         } catch (e: Exception) {
@@ -133,7 +137,7 @@ class StreamServer(
                 newFixedLengthResponse(status, mime, null, 0).apply { addHeader("Content-Length", "$count") }
             } else {
                 stream.channel.position(sent.first)
-                newFixedLengthResponse(status, mime, stream, count)
+                newFixedLengthResponse(status, mime, UsedStream(stream), count)
             }
             response.addHeader("Accept-Ranges", "bytes")
             if (range != null) response.addHeader("Content-Range", "bytes ${sent.first}-${sent.last}/$length")
@@ -141,6 +145,15 @@ class StreamServer(
         } catch (e: Exception) {
             stream.close()
             throw e
+        }
+    }
+
+    /** One request can be enough for a whole episode, so it's in use as long as it's read. */
+    private inner class UsedStream(stream: InputStream) : FilterInputStream(stream) {
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            lastUsed = System.currentTimeMillis()
+            onUse()
+            return super.read(b, off, len)
         }
     }
 

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.stream
 
 import eu.kanade.tachiyomi.data.stream.StreamClient.PairResult
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -31,6 +32,9 @@ class StreamServerTest {
         override var tokens = emptySet<String>()
     }
     private var time = 0L
+
+    @Volatile
+    private var uses = 0
     private val access = StreamAccess(store) { time }
     private val servers = mutableListOf<StreamServer>()
     private lateinit var server: StreamServer
@@ -49,7 +53,7 @@ class StreamServerTest {
 
     private fun startServer(id: String): StreamServer {
         val texts = StreamWebPages.Texts("pin", "open", "wrong", "locked", "empty", "playlist", "hint", "back")
-        return StreamServer(0, { StreamInfo(id, "Phone", STREAM_APP) }, access, library, texts).also {
+        return StreamServer(0, { StreamInfo(id, "Phone", STREAM_APP) }, access, library, texts) { uses++ }.also {
             it.start(5000, true)
             servers += it
         }
@@ -111,6 +115,19 @@ class StreamServerTest {
             it.code shouldBe 200
             it.header("Content-Length") shouldBe "300000"
         }
+    }
+
+    @Test
+    fun `is in use as long as a video is sent`() {
+        val path = "${videoPath()}?t=${pair()}"
+        uses = 0
+        get(path) { head() }.close()
+        uses shouldBe 1
+
+        uses = 0
+        get(path).use { it.body.bytes() }
+        // The request, and at least a few parts of the file
+        uses shouldBeGreaterThan 3
     }
 
     @Test

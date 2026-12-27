@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
@@ -36,6 +37,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.injectLazy
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Shares the anime of this device while it runs, see [StreamServer]. */
@@ -58,10 +60,14 @@ class StreamShareService : Service() {
     private val announcer by lazy { StreamAnnouncer(applicationContext) }
     private val library by lazy { StreamLibrary(applicationContext, scope) }
     private val access by lazy { preferences.access() }
+    private val usage = StreamUsage(SLEEP_AFTER, SystemClock::elapsedRealtime, ::keepAwake)
     private var server: StreamServer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+
+    @Volatile
+    private var isDestroyed = false
 
     override fun onBind(intent: Intent?) = null
 
@@ -102,7 +108,6 @@ class StreamShareService : Service() {
         return START_STICKY
     }
 
-    @SuppressLint("WakelockTimeout")
     private fun share(): Boolean {
         val texts = StreamWebPages.Texts(
             enterPin = stringResource(AYMR.strings.stream_enter_pin),
@@ -117,7 +122,7 @@ class StreamShareService : Service() {
         val info = StreamInfo(preferences.ownId, preferences.ownName, STREAM_APP)
         // Another app may have the usual one
         val started = (STREAM_PORT..STREAM_PORT + 9).firstNotNullOfOrNull { port ->
-            val candidate = StreamServer(port, { info }, access, library, texts)
+            val candidate = StreamServer(port, { info }, access, library, texts, usage::touch)
             try {
                 candidate.start(SOCKET_TIMEOUT, true)
                 candidate
@@ -132,26 +137,14 @@ class StreamShareService : Service() {
         }
         server = started
 
-        // Both go to sleep with the screen otherwise, and the video stops
-        wakeLock = getSystemService<PowerManager>()
-            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AniZero:share")
-            ?.apply { acquire() }
-        @Suppress("DEPRECATION")
-        wifiLock = applicationContext.getSystemService<WifiManager>()
-            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AniZero:share")
-            ?.apply { acquire() }
-
-        // Questions of devices that look for this one are dropped without it on many devices
-        multicastLock = applicationContext.getSystemService<WifiManager>()
-            ?.createMulticastLock("AniZero:share")
-            ?.apply { acquire() }
+        usage.touch()
 
         _state.value = State(isOn = true, pin = access.pin())
         library.state.onEach { library -> _state.update { it.copy(library = library) } }.launchIn(scope)
         hotspot.state.onEach { hotspot -> _state.update { it.copy(hotspot = hotspot) } }.launchIn(scope)
         preferences.folders().changes().drop(1).onEach { library.refresh(restart = true) }.launchIn(scope)
         library.refresh()
-        StreamBeacon(network).share(scope, started.listeningPort)
+        StreamBeacon(network).share(scope, started.listeningPort) { usage.isAwake }
 
         scope.launch {
             var announced: List<String>? = null
@@ -164,7 +157,16 @@ class StreamShareService : Service() {
                         state.copy(addresses = addresses.map { "http://$it:${started.listeningPort}" })
                     }
                 }
-                if (System.currentTimeMillis() - started.lastUsed > IDLE_TIMEOUT.inWholeMilliseconds) {
+                val isAlwaysOn = preferences.alwaysOn().get()
+                usage.check(
+                    canSleep = isAlwaysOn &&
+                        !preferences.stayAwake().get() &&
+                        !library.state.value.isScanning &&
+                        hotspot.state.value !is StreamHotspot.State.On &&
+                        hotspot.state.value != StreamHotspot.State.Starting,
+                )
+                val idleTime = System.currentTimeMillis() - started.lastUsed
+                if (!isAlwaysOn && idleTime > IDLE_TIMEOUT.inWholeMilliseconds) {
                     // It was forgotten, and keeps the device awake
                     stopSelf()
                     return@launch
@@ -172,7 +174,39 @@ class StreamShareService : Service() {
                 delay(ADDRESS_INTERVAL)
             }
         }
+        scope.launch {
+            // An SD card isn't there right after the device was started
+            delay(SECOND_SCAN)
+            library.refresh()
+        }
         return true
+    }
+
+    /** The processor and the Wi-Fi go to sleep with the screen otherwise, and the video stops. */
+    @SuppressLint("WakelockTimeout")
+    @Synchronized
+    private fun keepAwake(isAwake: Boolean) {
+        if (!isAwake || isDestroyed) {
+            wakeLock?.takeIf { it.isHeld }?.release()
+            wifiLock?.takeIf { it.isHeld }?.release()
+            multicastLock?.takeIf { it.isHeld }?.release()
+            return
+        }
+        val wifiManager = applicationContext.getSystemService<WifiManager>()
+        val wakeLock = wakeLock ?: getSystemService<PowerManager>()
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AniZero:share")
+            ?.also { wakeLock = it }
+        wakeLock?.takeUnless { it.isHeld }?.acquire()
+        @Suppress("DEPRECATION")
+        val wifiLock = wifiLock ?: wifiManager
+            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AniZero:share")
+            ?.also { wifiLock = it }
+        wifiLock?.takeUnless { it.isHeld }?.acquire()
+        // Questions of devices that look for this one are dropped without it on many devices
+        val multicastLock = multicastLock ?: wifiManager
+            ?.createMulticastLock("AniZero:share")
+            ?.also { multicastLock = it }
+        multicastLock?.takeUnless { it.isHeld }?.acquire()
     }
 
     private fun notification() = notificationBuilder(Notifications.CHANNEL_STREAM_SHARE) {
@@ -208,9 +242,9 @@ class StreamShareService : Service() {
         announcer.stop()
         server?.stop()
         server = null
-        wakeLock?.takeIf { it.isHeld }?.release()
-        wifiLock?.takeIf { it.isHeld }?.release()
-        multicastLock?.takeIf { it.isHeld }?.release()
+        // A request that is still being answered must not turn it on again
+        isDestroyed = true
+        keepAwake(false)
         _state.update { State(hasFailed = it.hasFailed) }
         super.onDestroy()
     }
@@ -225,6 +259,8 @@ class StreamShareService : Service() {
         private const val SOCKET_TIMEOUT = 30_000
         private val ADDRESS_INTERVAL = 4.seconds
         private val IDLE_TIMEOUT = 3.hours
+        private val SLEEP_AFTER = 5.minutes
+        private val SECOND_SCAN = 1.minutes
 
         private val _state = MutableStateFlow(State())
         val state = _state.asStateFlow()
