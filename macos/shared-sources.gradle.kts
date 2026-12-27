@@ -58,6 +58,8 @@ val sharedSources = tasks.register<SharedSources>("sharedSources") {
         line.replace(ACTUAL, "$1")
             .replace(COIL, "$1(coil3.PlatformContext.INSTANCE)")
             .replace("NotificationManagerCompat.IMPORTANCE", "NotificationManagerCompat.Companion.IMPORTANCE")
+            // Reacts to right clicks too
+            .replace("androidx.compose.foundation.combinedClickable", "app.anizero.mac.combinedClickable")
             .takeUnless { SYSTEM_WINDOWS.matches(it) }
     }
     duplicatesStrategy = DuplicatesStrategy.FAIL

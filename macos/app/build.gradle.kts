@@ -270,8 +270,22 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+val testTorrentLibrary = configurations.create("testTorrentLibrary") { isTransitive = false }
+dependencies {
+    val isMac = System.getProperty("os.name").startsWith("Mac")
+    testTorrentLibrary(if (isMac) mac.libtorrent4j.macos else mac.libtorrent4j.linux)
+}
+val testTorrentTool = tasks.register<Sync>("testTorrentTool") {
+    from({ testTorrentLibrary.map(::zipTree) }) {
+        include(if (System.getProperty("os.arch") == "aarch64") "lib/arm64/*" else "lib/x86_64/*")
+    }
+    into(layout.buildDirectory.dir("test-torrent"))
+}
+
 tasks.test {
     useJUnitPlatform()
+    dependsOn(testTorrentTool)
+    systemProperty("torrent.library", layout.buildDirectory.dir("test-torrent").get().asFile.path)
 }
 
 // Most of what the libraries have is never used here: thousands of icons, versions for other systems
