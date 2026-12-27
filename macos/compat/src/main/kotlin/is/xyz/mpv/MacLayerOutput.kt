@@ -20,6 +20,13 @@ import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
 
+/** Tells the player where the functions of a library are. */
+internal class FunctionFinder(private val library: NativeLibrary) : Callback {
+    @Suppress("unused")
+    fun invoke(data: Pointer?, name: String): Pointer? =
+        runCatching { library.getGlobalVariableAddress(name) }.getOrNull()
+}
+
 /**
  * The graphics chip decodes and draws the video into a surface that macOS shows below the window's own
  * content. Nothing is copied through the processor, which is what keeps the battery use low.
@@ -28,11 +35,7 @@ internal class MacLayerOutput(private val window: Long) : VideoOutput("mpv video
     private val gl = NativeLibrary.getInstance("OpenGL")
     private val surfaces = NativeLibrary.getInstance("IOSurface")
 
-    private val address = object : Callback {
-        @Suppress("unused")
-        fun invoke(data: Pointer?, name: String): Pointer? =
-            runCatching { gl.getGlobalVariableAddress(name) }.getOrNull()
-    }
+    private val address = FunctionFinder(gl)
 
     private lateinit var cgl: Pointer
     private lateinit var layer: Pointer
@@ -86,7 +89,7 @@ internal class MacLayerOutput(private val window: Long) : VideoOutput("mpv video
                     "CGColor",
                 ),
             )
-            val content = ObjC.pointer(Pointer(window), "contentView")
+            val content = ObjC.pointer(ObjC.window(Pointer(window)), "contentView")
             val root = ObjC.pointer(content, "layer")
             ObjC.onMain(root, "addSublayer:", layer)
         }

@@ -37,7 +37,8 @@ abstract class BaseMPVView(val context: Context) {
         if (MacDirs.isMac && window != 0L) {
             try {
                 return MacLayerOutput(window).apply { start() }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Also when a function is missing
                 Log.e("mpv", "The graphics chip can't be used", e)
             }
         }

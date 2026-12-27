@@ -66,8 +66,7 @@ object MacWindow {
 
     private fun nativeWindow(): com.sun.jna.Pointer? {
         val pointer = handle.takeIf { it != 0L }?.let { com.sun.jna.Pointer(it) } ?: return null
-        // Depending on the version it's the window or the view in it
-        return if (ObjC.responds(pointer, "occlusionState")) pointer else ObjC.pointerOrNull(pointer, "window")
+        return ObjC.window(pointer)
     }
 
     /** False when it's completely behind other windows, or on another space. */

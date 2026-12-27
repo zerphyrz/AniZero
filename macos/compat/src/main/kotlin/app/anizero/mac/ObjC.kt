@@ -54,6 +54,10 @@ object ObjC {
     fun responds(target: Pointer, name: String): Boolean =
         int(target, "respondsToSelector:", selector(name)) and 0xff != 0
 
+    /** Depending on the version of Skiko it gives the window or the view in it. */
+    fun window(windowOrView: Pointer): Pointer =
+        if (responds(windowOrView, "contentView")) windowOrView else pointer(windowOrView, "window")
+
     fun new(name: String): Pointer = pointer(cls(name), "new")
 
     /** Lives until the end of the pool. */
