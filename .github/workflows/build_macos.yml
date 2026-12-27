@@ -20,8 +20,12 @@ concurrency:
 jobs:
   build:
     name: Build app
-    # The oldest one there is, the app itself also runs on macOS 14
-    runs-on: macos-15
+    # The oldest and the newest one there are, the app itself also runs on macOS 14
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
 
     steps:
@@ -62,7 +66,7 @@ jobs:
         run: |
           cd macos/build
           zip -qr test-results.zip test test-first ./*.txt || true
-          gh release delete macos-test --yes --cleanup-tag || true
-          gh release create macos-test --prerelease --title "macOS test build" \
+          gh release delete ${{ matrix.os }}-test --yes --cleanup-tag || true
+          gh release create ${{ matrix.os }}-test --prerelease --title "Test build on ${{ matrix.os }}" \
             --notes "Made by the build of ${{ github.sha }}, to check it." --target ${{ github.sha }} \
             test-results.zip $(ls AniZero-*.dmg 2>/dev/null)
