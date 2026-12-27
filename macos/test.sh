@@ -68,6 +68,30 @@ start
 "$PWD/test-steps.sh" "$out" 20 88 "$pid" extensions
 stop
 
+# A second one is the phone, and this one watches what it shares
+phone=$PWD/build/phone
+rm -rf "$phone"
+mkdir -p "$phone/preferences" "$phone/library"
+mv "$library/localanime" "$phone/library/localanime"
+mkdir -p "$library/localanime"
+address=$(ipconfig getifaddr en0 || echo 127.0.0.1)
+cat > "$phone/preferences/app.anizero_preferences.json" <<END
+{"__APP_STATE_storage_dir":{"s":"file://$phone/library"},"__APP_STATE_onboarding_complete":{"b":true},
+"__APP_STATE_stream_device_id":{"s":"phone"},"__APP_STATE_stream_tokens":{"a":["0123456789abcdef"]}}
+END
+cat > "$ANIZERO_HOME/preferences/app.anizero_preferences.json" <<END
+{"__APP_STATE_storage_dir":{"s":"file://$library"},"__APP_STATE_onboarding_complete":{"b":true},
+"__APP_STATE_stream_devices":{"s":"[{\\"id\\":\\"phone\\",\\"name\\":\\"Phone\\",\\"host\\":\\"$address\\",\\"port\\":8765,\\"token\\":\\"0123456789abcdef\\"}]"}}
+END
+ANIZERO_HOME=$phone start
+phonepid=$pid
+"$PWD/test-steps.sh" "$out" 20 88 "$pid" phone
+curl -s -m 5 "http://$address:8765/api/info" > "$out/phone.txt" 2>&1
+start
+"$PWD/test-steps.sh" "$out" 20 88 "$pid" streaming
+stop
+kill "$phonepid"
+
 ls -laR "$ANIZERO_HOME" | head -200 > "$out/files.txt"
 cp "$ANIZERO_HOME"/last-crash.txt "$out" 2>/dev/null
 grep -v "^Picked up" "$out/log.txt" | head -80

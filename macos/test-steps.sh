@@ -22,6 +22,22 @@ if [ "$part" = extensions ]; then
     exit
 fi
 
+if [ "$part" = phone ]; then
+    command 3; click 1220 295; shot 30-phone 4
+    command w
+    exit
+fi
+
+if [ "$part" = streaming ]; then
+    command 3; shot 31-devices 3
+    click 197 147; shot 32-phone-anime 5
+    click 75 240; shot 33-phone-episodes 4
+    click 1194 721; shot 34-streamed 6
+    usage streaming; sleep 10; usage streaming
+    key arrow-right; shot 35-streamed-later 2
+    exit
+fi
+
 shot 01-start
 command 2; shot 02-manga
 command 4; shot 03-browse
