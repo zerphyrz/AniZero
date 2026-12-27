@@ -216,6 +216,9 @@ kotlin {
     }
 }
 
+val isMac = System.getProperty("os.name").startsWith("Mac")
+val isForMac = isMac || hasProperty("forMac")
+
 // The torrent engine is a normal library in the app, Java only gets its path
 val torrentLibrary = configurations.create("torrentLibrary") { isTransitive = false }
 
@@ -226,12 +229,20 @@ configurations.runtimeClasspath {
     // Older ones of what is there already, SQLDelight asks for them
     exclude(group = "app.cash.paging")
     exclude(group = "androidx.paging", module = "paging-common")
+    if (isForMac) {
+        // Some libraries bring the ones of the computer they were made on
+        listOf("linux-x64", "linux-arm64", "macos-x64", "windows-x64", "windows-arm64").forEach {
+            exclude(group = "org.jetbrains.skiko", module = "skiko-awt-runtime-$it")
+            exclude(group = "org.jetbrains.compose.desktop", module = "desktop-jvm-$it")
+        }
+    }
 }
 
 dependencies {
     implementation(project(":core"))
 
-    implementation(compose.desktop.currentOs)
+    // The app for a Mac can also be put together on Linux, see package-linux.sh
+    implementation(if (isForMac) compose.desktop.macos_arm64 else compose.desktop.currentOs)
     implementation(compose.animation)
     implementation(mac.material3)
     implementation(mac.icons)
@@ -272,7 +283,6 @@ dependencies {
 
 val testTorrentLibrary = configurations.create("testTorrentLibrary") { isTransitive = false }
 dependencies {
-    val isMac = System.getProperty("os.name").startsWith("Mac")
     testTorrentLibrary(if (isMac) mac.libtorrent4j.macos else mac.libtorrent4j.linux)
 }
 val testTorrentTool = tasks.register<Sync>("testTorrentTool") {
@@ -301,7 +311,7 @@ abstract class SmallJars : DefaultTask() {
     private val unusedLanguageData = Regex(""".*/icudt\w+/(brkitr|coll|curr|lang|rbnf|region|translit|unit|zone)/.*""")
     private val otherSystems = Regex(
         """(org/sqlite/native|com/sun/jna|jni|lib)/(?!Mac/aarch64|darwin-aarch64|aarch64/|[\w/]+\.class).+\.(dylib|jnilib|a)|""" +
-            """.+\.(so|dll)|com/sun/jna/(?!darwin-aarch64)[\w-]+/libjnidispatch\.\w+""",
+            """.+\.(so|dll)|libskiko-macos-x64.+|com/sun/jna/(?!darwin-aarch64)[\w-]+/libjnidispatch\.\w+""",
     )
 
     @TaskAction

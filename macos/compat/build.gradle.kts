@@ -22,6 +22,7 @@ dependencies {
     api(mac.json)
     api(mac.jna)
     implementation(mac.luaj)
+    implementation(mac.rhino)
     api(kotlinx.coroutines.core)
     api(mac.coroutines.swing)
     api(compose.runtime)

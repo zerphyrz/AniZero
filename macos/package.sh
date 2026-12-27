@@ -13,6 +13,8 @@ fetch() { # url sha256 file
     echo "$2  $3" | shasum -a 256 -c - >/dev/null || { echo "Wrong file: $1"; rm "$3"; exit 1; }
 }
 
+. ./find-libraries.sh
+
 step_tools() {
     # The video player: libmpv, from the media-kit project
     fetch https://github.com/media-kit/libmpv-darwin-build/releases/download/v0.7.2/libmpv-libs_v0.7.2_macos-arm64-video-full.tar.gz \
@@ -25,6 +27,7 @@ step_tools() {
         d986a8ec7b030899fe66a8a288ed809a3543338705a3ce178cfb85869c5d80be build/downloads/ffprobe.gz
     gunzip -c build/downloads/ffmpeg.gz > $tools/ffmpeg
     gunzip -c build/downloads/ffprobe.gz > $tools/ffprobe
+    find_libraries install_name_tool objdump $tools
     # Web pages and Touch ID
     swiftc -O -swift-version 5 -target arm64-apple-macos14.0 helper/main.swift -o $tools/anizero-helper \
         -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker helper/Info.plist

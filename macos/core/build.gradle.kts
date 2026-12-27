@@ -71,7 +71,6 @@ dependencies {
     api(libs.okhttp.dnsoverhttps)
     api(libs.okio)
     api(aniyomilibs.nanohttpd)
-    api(mac.quickjs)
     api(libs.natural.comparator)
 
     api(kotlinx.serialization.json)
