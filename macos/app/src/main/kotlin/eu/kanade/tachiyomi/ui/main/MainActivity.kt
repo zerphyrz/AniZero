@@ -349,6 +349,8 @@ class MainActivity : FragmentActivity(MacContext.applicationContext) {
                 navigator.popUntilRoot()
                 HomeScreen.Tab.AnimeLib(idToOpen)
             }
+            SHOW_STREAMING -> HomeScreen.Tab.Streaming
+            SHOW_MORE -> HomeScreen.Tab.More(toDownloads = false)
             Constants.SHORTCUT_UPDATES -> HomeScreen.Tab.Updates
             Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
@@ -433,6 +435,8 @@ class MainActivity : FragmentActivity(MacContext.applicationContext) {
         }
 
         if (tabToOpen != null) {
+            // The menu can be used while something is open above the tabs
+            if (intent.action in MENU_ACTIONS) navigator.popUntilRoot()
             scope.launch { HomeScreen.openTab(tabToOpen) }
         }
 
@@ -454,6 +458,18 @@ class MainActivity : FragmentActivity(MacContext.applicationContext) {
         const val INTENT_SEARCH_QUERY = "query"
         const val INTENT_SEARCH_FILTER = "filter"
         const val INTENT_SEARCH_TYPE = "type"
+
+        const val SHOW_STREAMING = "app.anizero.SHOW_STREAMING"
+        const val SHOW_MORE = "app.anizero.SHOW_MORE"
+        private val MENU_ACTIONS = setOf(
+            Constants.SHORTCUT_ANIMELIB,
+            Constants.SHORTCUT_LIBRARY,
+            Constants.SHORTCUT_SOURCES,
+            Constants.SHORTCUT_UPDATES,
+            Constants.SHORTCUT_HISTORY,
+            SHOW_STREAMING,
+            SHOW_MORE,
+        )
 
         suspend fun startPlayerActivity(
             context: Context,

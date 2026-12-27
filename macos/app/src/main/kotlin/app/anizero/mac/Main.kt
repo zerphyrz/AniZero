@@ -328,18 +328,27 @@ object Main {
 
     @Composable
     private fun FrameWindowScope.Menus() = MenuBar {
-        fun go(action: String) = open(Intent(action))
+        fun go(action: String) {
+            MacActivities.open.toList().forEach { it.finish() }
+            open(Intent(action))
+        }
+        val tabs = listOf(
+            stringResource(AYMR.strings.label_anime) to Constants.SHORTCUT_ANIMELIB,
+            stringResource(AYMR.strings.label_manga) to Constants.SHORTCUT_LIBRARY,
+            stringResource(AYMR.strings.label_streaming) to MainActivity.SHOW_STREAMING,
+            stringResource(MR.strings.browse) to Constants.SHORTCUT_SOURCES,
+            stringResource(MR.strings.label_more) to MainActivity.SHOW_MORE,
+        )
+        val others = listOf(
+            stringResource(MR.strings.label_recent_updates) to Constants.SHORTCUT_UPDATES,
+            stringResource(MR.strings.label_recent_manga) to Constants.SHORTCUT_HISTORY,
+            stringResource(MR.strings.label_download_queue) to Constants.SHORTCUT_DOWNLOADS,
+        )
         Menu("Go") {
             Item("Back", shortcut = KeyShortcut(Key.LeftBracket, meta = true), onClick = ::goBack)
             Separator()
-            listOf(
-                stringResource(AYMR.strings.label_anime) to Constants.SHORTCUT_ANIMELIB,
-                stringResource(AYMR.strings.label_manga) to Constants.SHORTCUT_LIBRARY,
-                stringResource(MR.strings.label_recent_updates) to Constants.SHORTCUT_UPDATES,
-                stringResource(MR.strings.label_recent_manga) to Constants.SHORTCUT_HISTORY,
-                stringResource(MR.strings.browse) to Constants.SHORTCUT_SOURCES,
-                stringResource(MR.strings.label_download_queue) to Constants.SHORTCUT_DOWNLOADS,
-            ).forEachIndexed { index, (name, action) ->
+            (tabs + others).forEachIndexed { index, (name, action) ->
+                if (index == tabs.size) Separator()
                 Item(name, shortcut = KeyShortcut(DIGITS[index], meta = true), onClick = { go(action) })
             }
         }
@@ -352,7 +361,16 @@ object Main {
         }
     }
 
-    private val DIGITS = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six)
+    private val DIGITS = listOf(
+        Key.One,
+        Key.Two,
+        Key.Three,
+        Key.Four,
+        Key.Five,
+        Key.Six,
+        Key.Seven,
+        Key.Eight,
+    )
     private const val MIN_WIDTH = 800
     private const val MIN_HEIGHT = 560
     private const val VISIBILITY_INTERVAL = 10_000L

@@ -20,27 +20,54 @@ for i in 1 2 3; do
     "$tools/ffmpeg" -loglevel error -y -f lavfi -i "testsrc=s=1000x1450:d=1:r=1" -frames:v 1 "$library/local/Test Manga/Chapter 1/00$i.jpg"
 done
 
-shot() { sleep "${2:-1}"; screencapture -x "$out/$1.png"; }
-click() { cliclick "c:$(($1 + X)),$(($2 + Y))"; }
+# Without the questions of the first start
+cat > "$ANIZERO_HOME/preferences/app.anizero_preferences.json" <<END
+{"__APP_STATE_storage_dir":{"s":"file://$library"},"__APP_STATE_onboarding_complete":{"b":true},
+"source_languages":{"a":["all","en"]},"reader_navigation_overlay_new_user":{"b":false},
+"__APP_STATE_trusted_extensions":{"a":["eu.kanade.tachiyomi.animeextension.all.nyaatorrent:9:cbec121aa82ebb02aaa73806992e0368a97d47b5451ed6524816d03084c45905"]}}
+END
 
-JAVA_TOOL_OPTIONS="$TEST_OPTIONS" "$app/Contents/MacOS/AniZero" > "$out/log.txt" 2>&1 &
-pid=$!
-sleep 12
-osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)
-    set frontmost to true
-    set position of window 1 to {20, 60}
-    set size of window 1 to {1270, 800}
-    get {position, size} of window 1
-end tell" > "$out/window.txt" 2>&1
-X=20 Y=60
-shot 01-start 2
-for i in 1 2 3; do click 635 768; sleep 1.5; done
-shot 02-library
-"$PWD/test-steps.sh" "$out" "$X" "$Y" "$pid"
+start() {
+    JAVA_TOOL_OPTIONS="$1" "$app/Contents/MacOS/AniZero" >> "$out/log.txt" 2>&1 &
+    pid=$!
+    for i in $(seq 60); do
+        osascript -e "tell application \"System Events\" to get size of window 1 of (first process whose unix id is $pid)" \
+            > /dev/null 2>&1 && break
+        sleep 0.25
+    done
+    echo "Window after $((i / 4)) s" >> "$out/window.txt"
+    sleep 6
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)
+        set frontmost to true
+        set position of window 1 to {20, 60}
+        set size of window 1 to {1263, 796}
+        get {position, size} of window 1
+    end tell" >> "$out/window.txt" 2>&1
+    sleep 1
+}
 
-ps -o pid,rss,%cpu,time,command -p "$pid" | cut -c1-120 > "$out/process.txt"
-kill "$pid"
-sleep 2
-ps -p "$pid" > /dev/null && { echo "It didn't stop" >> "$out/process.txt"; kill -9 "$pid"; }
-grep -v "^Picked up" "$out/log.txt" | head -50
+stop() {
+    ps -o pid,rss,%cpu,time,command -p "$pid" | cut -c1-120 >> "$out/process.txt"
+    osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to keystroke \"q\" using command down"
+    sleep 4
+    ps -p "$pid" > /dev/null && { echo "It didn't stop" >> "$out/process.txt"; kill -9 "$pid"; }
+}
+
+start "$TEST_OPTIONS"
+"$PWD/test-steps.sh" "$out" 20 88 "$pid"
+stop
+
+# Again, with extensions of real sites
+mkdir -p "$ANIZERO_HOME/files/exts"
+curl -fsSL -o "$ANIZERO_HOME/files/exts/eu.kanade.tachiyomi.extension.all.mangadex.ext" \
+    https://github.com/keiyoushi/extensions/releases/download/9b6656f-0/tachiyomi-all.mangadex-v1.6.8.apk
+curl -fsSL -o "$ANIZERO_HOME/files/exts/eu.kanade.tachiyomi.animeextension.all.nyaatorrent.ext" \
+    https://raw.githubusercontent.com/yuzono/anime-repo/repo/apk/aniyomi-all.nyaatorrent-v16.9.apk
+start
+"$PWD/test-steps.sh" "$out" 20 88 "$pid" extensions
+stop
+
+ls -laR "$ANIZERO_HOME" | head -200 > "$out/files.txt"
+cp "$ANIZERO_HOME"/last-crash.txt "$out" 2>/dev/null
+grep -v "^Picked up" "$out/log.txt" | head -80
 true

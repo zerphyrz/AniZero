@@ -216,3 +216,12 @@ Changes to the files of the Android app, see shared-sources.gradle.kts.
 @ eu/kanade/presentation/more/settings/screen/SettingsAppearanceScreen.kt
 -                    subtitle = stringResource(AYMR.strings.pref_custom_app_icon_summary),
 +                    subtitle = "Pick an image to use as the logo inside the app and in the Dock",
+
+@ eu/kanade/tachiyomi/ui/home/HomeScreen.kt
+-                            is Tab.Updates -> UpdatesTab
++                            is Tab.Streaming -> eu.kanade.tachiyomi.ui.stream.StreamingTab
++                            is Tab.Updates -> UpdatesTab
+
+-        data object Updates : Tab
++        data object Streaming : Tab
++        data object Updates : Tab
