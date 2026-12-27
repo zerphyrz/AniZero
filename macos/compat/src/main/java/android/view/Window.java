@@ -30,5 +30,16 @@ public class Window {
         if ((flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0) MacPower.INSTANCE.keepScreenOn(this, false);
     }
 
+    public void setFlags(int flags, int mask) {
+        clearFlags(mask & ~flags);
+        addFlags(flags & mask);
+    }
+
+    public void setLayout(int width, int height) {}
+
+    public void setGravity(int gravity) {}
+
+    public void setBackgroundDrawable(android.graphics.drawable.Drawable drawable) {}
+
     public void setDimAmount(float amount) {}
 }

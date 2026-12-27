@@ -37,5 +37,9 @@ public class WebViewClient {
 
     public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {}
 
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        return false;
+    }
+
     public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {}
 }

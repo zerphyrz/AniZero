@@ -210,6 +210,7 @@ private fun PreferenceDialog(preference: DialogPreference, onDismiss: () -> Unit
             }
             var text by remember { mutableStateOf(preference.text.orEmpty()) }
             var error by remember { mutableStateOf<String?>(null) }
+            var isAccepted by remember { mutableStateOf(true) }
             val isPassword = view.inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_TEXT_VARIATION_PASSWORD
             val isNumber = view.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
             AlertDialog(
@@ -228,6 +229,7 @@ private fun PreferenceDialog(preference: DialogPreference, onDismiss: () -> Unit
                                 view.error = null
                                 runCatching { view.watcher?.afterTextChanged(SpannableStringBuilder(new)) }
                                 error = view.error?.toString()
+                                isAccepted = view.isAccepted
                             },
                             isError = error != null,
                             supportingText = error?.let { { Text(it) } },
@@ -245,7 +247,7 @@ private fun PreferenceDialog(preference: DialogPreference, onDismiss: () -> Unit
                     }
                 },
                 confirmButton = {
-                    Confirm {
+                    Confirm(isAccepted) {
                         if (preference.callChangeListener(text)) preference.text = text
                         onDismiss()
                     }
@@ -268,7 +270,8 @@ private fun Choice(text: String, onClick: () -> Unit, control: @Composable () ->
 }
 
 @Composable
-private fun Confirm(onClick: () -> Unit) = TextButton(onClick) { Text(stringResource(MR.strings.action_ok)) }
+private fun Confirm(isEnabled: Boolean = true, onClick: () -> Unit) =
+    TextButton(onClick, enabled = isEnabled) { Text(stringResource(MR.strings.action_ok)) }
 
 @Composable
 private fun Cancel(onClick: () -> Unit) = TextButton(onClick) { Text(stringResource(MR.strings.action_cancel)) }

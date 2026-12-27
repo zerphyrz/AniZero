@@ -110,6 +110,14 @@ public class WebView extends ViewGroup {
         return 100;
     }
 
+    public static ClassLoader getWebViewClassLoader() {
+        return WebView.class.getClassLoader();
+    }
+
+    public static android.content.pm.PackageInfo getCurrentWebViewPackage() {
+        return null;
+    }
+
     public void onPause() {}
 
     public void onResume() {}

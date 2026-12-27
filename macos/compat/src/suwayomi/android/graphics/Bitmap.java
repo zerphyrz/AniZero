@@ -379,6 +379,22 @@ public final class Bitmap {
         graphics.dispose();
     }
 
+    /** From red, green, blue and alpha. */
+    public void copyPixelsFromBuffer(java.nio.Buffer from) {
+        if (!(from instanceof java.nio.ByteBuffer)) throw new IllegalArgumentException("Only bytes can be copied");
+        java.nio.ByteBuffer bytes = (java.nio.ByteBuffer) from;
+        int[] line = new int[width];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                int r = bytes.get() & 0xff;
+                int g = bytes.get() & 0xff;
+                int b = bytes.get() & 0xff;
+                line[x] = (bytes.get() & 0xff) << 24 | r << 16 | g << 8 | b;
+            }
+            image.setRGB(0, y, width, 1, line, 0, width);
+        }
+    }
+
     public void recycle() {
         // do nothing
     }

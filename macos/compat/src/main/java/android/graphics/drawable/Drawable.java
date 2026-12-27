@@ -29,6 +29,8 @@ public abstract class Drawable {
 
     public void setAlpha(int alpha) {}
 
+    public void invalidateSelf() {}
+
     public Drawable mutate() {
         return this;
     }

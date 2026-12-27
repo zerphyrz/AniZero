@@ -3,6 +3,7 @@ package app.anizero.mac
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -87,6 +88,16 @@ private class HelperWebEngine(private val view: WebView) : MacWebEngine {
             }
             // Not on the main thread, as on Android
             "request" -> runCatching { view.webViewClient.shouldInterceptRequest(view, Request(message)) }
+            "console" -> main.post {
+                val level = when (message.text("level")) {
+                    "error" -> ConsoleMessage.MessageLevel.ERROR
+                    "warn" -> ConsoleMessage.MessageLevel.WARNING
+                    "debug" -> ConsoleMessage.MessageLevel.DEBUG
+                    else -> ConsoleMessage.MessageLevel.LOG
+                }
+                val console = ConsoleMessage(message.text("text").orEmpty(), message.text("url").orEmpty(), 0, level)
+                view.webChromeClient?.onConsoleMessage(console)
+            }
             "result" -> {
                 val result = message.text("id")?.toIntOrNull()?.let(results::remove) ?: return
                 main.post { result(message.text("value") ?: "null") }

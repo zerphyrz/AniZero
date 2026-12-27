@@ -311,6 +311,13 @@ public class Typeface {
         return new Typeface(mainFont, fallbacks);
     }
 
+    /** With one of the fonts, for each letter. */
+    boolean canDisplay(String text) {
+        return text.codePoints().allMatch(
+            point -> mFont.canDisplay(point) || mFallbackFonts.stream().anyMatch(font -> font.canDisplay(point))
+        );
+    }
+
     public AttributedString createWithFallback(String text) {
         AttributedString result = new AttributedString(text);
 

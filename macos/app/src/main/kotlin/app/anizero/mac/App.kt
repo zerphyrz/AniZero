@@ -75,7 +75,7 @@ class App : Application() {
 
         MacResources.texts = { name -> stringResource(find<StringResource>(name, MR.strings, AYMR.strings)) }
         MacResources.plurals = { name, count ->
-            pluralStringResource(find<PluralsResource>(name, MR.plurals, AYMR.plurals), count, count)
+            pluralStringResource(find<PluralsResource>(name, MR.plurals, AYMR.plurals), count)
         }
         MacExtensions.setUp()
         MacTools.find("libtorrent4j.dylib")?.let { System.setProperty("libtorrent4j.jni.path", it.path) }

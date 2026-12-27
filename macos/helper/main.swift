@@ -226,6 +226,14 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
             if (request) tell(request.url, request.method, request.headers);
             return send.apply(this, arguments);
         };
+        // Some extensions read what their scripts write there
+        for (const level of ["log", "info", "warn", "error", "debug"]) {
+            const write = console[level];
+            console[level] = function (...values) {
+                handler.postMessage({ level, text: values.map(String).join(" "), url: location.href });
+                return write.apply(this, values);
+            };
+        }
         const source = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src");
         Object.defineProperty(HTMLMediaElement.prototype, "src", {
             ...source,
@@ -239,6 +247,9 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? Message, let url = body["url"] as? String else { return }
+        if let level = body["level"] as? String {
+            return send("console", ["level": level, "text": body["text"] as? String ?? "", "url": url])
+        }
         var headers = body["headers"] as? [String: String] ?? [:]
         // WebKit adds these later, Android has them already
         headers["User-Agent"] = headers["User-Agent"] ?? view.customUserAgent

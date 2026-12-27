@@ -29,6 +29,16 @@ public class Activity extends ContextWrapper {
         this.intent = intent;
     }
 
+    protected void onCreate(android.os.Bundle state) {}
+
+    public final Application getApplication() {
+        return app.anizero.mac.MacContext.application;
+    }
+
+    public boolean isDestroyed() {
+        return false;
+    }
+
     /** Draws everything again, after another theme or language was chosen. */
     public void recreate() {}
 

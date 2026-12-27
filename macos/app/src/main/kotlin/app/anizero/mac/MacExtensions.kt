@@ -35,6 +35,10 @@ object MacExtensions {
     /** Raised when something about the saved files changes. */
     private const val VERSION = 1
 
+    /** Where the file of a class has its version. */
+    private const val CLASS_VERSION = 7
+    private const val JAVA_8: Byte = 52
+
     @Serializable
     private class Info(
         val packageName: String,
@@ -171,7 +175,8 @@ object MacExtensions {
                 super.handleMethodTranslateException(method, node, visitor, error)
             }
         }
-        Dex2jar.from(MultiDexFileReader.open(file.readBytes()))
+        val reader = DexConstructors(MultiDexFileReader.open(file.readBytes()))
+        Dex2jar.from(reader)
             .withExceptionHandler(handler)
             .reUseReg(false)
             .topoLogicalSort()
@@ -184,7 +189,22 @@ object MacExtensions {
             .computeFrames(true)
             .to(to.toPath())
         if (hasProblem) logcat(LogPriority.WARN) { "Parts of ${file.name} couldn't be converted" }
+        useJava8(reader.interfacesWithCode, to)
         addAssets(file, to)
+    }
+
+    private fun useJava8(classes: List<String>, jar: File) {
+        if (classes.isEmpty()) return
+        java.nio.file.FileSystems.newFileSystem(jar.toPath()).use { files ->
+            classes.forEach { name ->
+                val path = files.getPath("/$name.class")
+                val bytes = java.nio.file.Files.readAllBytes(path)
+                if (bytes[CLASS_VERSION] < JAVA_8) {
+                    bytes[CLASS_VERSION] = JAVA_8
+                    java.nio.file.Files.write(path, bytes)
+                }
+            }
+        }
     }
 
     /** Some extensions have files next to their code, which they get from the class loader. */

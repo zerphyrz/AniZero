@@ -48,9 +48,12 @@ public final class Canvas {
     }
 
     public void drawText(@NonNull String str, float x, float y, @NonNull Paint paint) {
+        if (str.isEmpty()) return;
         applyPaint(paint);
+        if (paint.getTextAlign() == Paint.Align.CENTER) x -= paint.measureText(str) / 2;
+        if (paint.getTextAlign() == Paint.Align.RIGHT) x -= paint.measureText(str);
         AttributedString text = paint.getTypeface().createWithFallback(str);
-        canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+        canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // TODO: fix with fallback fonts
         GlyphVector glyphVector = paint.getTypeface().getFont().createGlyphVector(canvas.getFontRenderContext(), text.getIterator());
         Shape textShape = glyphVector.getOutline();
@@ -85,17 +88,52 @@ public final class Canvas {
         drawText(str, x, y, paint);
     }
 
+    public int getWidth() {
+        return canvasImage.getWidth();
+    }
+
+    public int getHeight() {
+        return canvasImage.getHeight();
+    }
+
+    private void draw(Shape shape, Paint paint) {
+        applyPaint(paint);
+        if (paint.getStyle() != Paint.Style.STROKE) canvas.fill(shape);
+        if (paint.getStyle() != Paint.Style.FILL) canvas.draw(shape);
+    }
+
+    public void drawRect(float left, float top, float right, float bottom, @NonNull Paint paint) {
+        draw(new java.awt.geom.Rectangle2D.Float(left, top, right - left, bottom - top), paint);
+    }
+
+    public void drawRect(@NonNull Rect r, @NonNull Paint paint) {
+        drawRect(r.left, r.top, r.right, r.bottom, paint);
+    }
+
+    public void drawRect(@NonNull RectF r, @NonNull Paint paint) {
+        drawRect(r.left, r.top, r.right, r.bottom, paint);
+    }
+
+    public void drawCircle(float x, float y, float radius, @NonNull Paint paint) {
+        draw(new Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2), paint);
+    }
+
+    public void drawLine(float x1, float y1, float x2, float y2, @NonNull Paint paint) {
+        applyPaint(paint);
+        canvas.draw(new java.awt.geom.Line2D.Float(x1, y1, x2, y2));
+    }
+
     public void drawRoundRect(@NonNull RectF rect, float rx, float ry, @NonNull Paint paint) {
-        throw new RuntimeException("Stub!");
+        drawRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, paint);
     }
 
     public void drawRoundRect(float left, float top, float right, float bottom, float rx, float ry,
             @NonNull Paint paint) {
-        throw new RuntimeException("Stub!");
+        draw(new java.awt.geom.RoundRectangle2D.Float(left, top, right - left, bottom - top, rx * 2, ry * 2), paint);
     }
 
     public void drawPath(@NonNull Path path, @NonNull Paint paint) {
-        throw new RuntimeException("Stub!");
+        draw(path.shape, paint);
     }
 
     public void translate(float dx, float dy) {
@@ -197,7 +235,7 @@ public final class Canvas {
         canvas.setFont(paint.getTypeface().getFont());
         java.awt.Color color = Color.valueOf(paint.getColorLong()).toJavaColor();
         canvas.setColor(color);
-        canvas.setStroke(new BasicStroke(paint.getStrokeWidth(), paintToStrokeCap(paint), BasicStroke.JOIN_ROUND));
+        canvas.setStroke(new BasicStroke(paint.getStrokeWidth(), paintToStrokeCap(paint), paint.getStrokeJoin().ordinal()));
         if (paint.isAntiAlias()) {
             canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         } else {

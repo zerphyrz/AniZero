@@ -13,6 +13,14 @@ public class Process {
         return 501;
     }
 
+    public static long getStartElapsedRealtime() {
+        long age = java.time.Duration.between(
+            ProcessHandle.current().info().startInstant().orElseGet(java.time.Instant::now),
+            java.time.Instant.now()
+        ).toMillis();
+        return SystemClock.elapsedRealtime() - age;
+    }
+
     public static void setThreadPriority(int priority) {}
 
     public static void killProcess(int pid) {

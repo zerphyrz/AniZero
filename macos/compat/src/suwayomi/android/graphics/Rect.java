@@ -66,6 +66,34 @@ public final class Rect {
         return bottom - top;
     }
 
+    public final int width() {
+        return right - left;
+    }
+
+    public final int height() {
+        return bottom - top;
+    }
+
+    public final boolean isEmpty() {
+        return left >= right || top >= bottom;
+    }
+
+    public final int centerX() {
+        return (left + right) >> 1;
+    }
+
+    public final int centerY() {
+        return (top + bottom) >> 1;
+    }
+
+    public final float exactCenterX() {
+        return (left + right) * 0.5f;
+    }
+
+    public final float exactCenterY() {
+        return (top + bottom) * 0.5f;
+    }
+
     public static Rect unflattenFromString(String str) {
         if (str.isEmpty()) {
             return null;

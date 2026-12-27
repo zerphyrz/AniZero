@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 
@@ -18,7 +20,8 @@ import androidx.compose.runtime.withFrameNanos
  */
 @Composable
 fun Redrawn(version: Any, content: @Composable () -> Unit) {
-    val state = remember { RedrawnState(version) }
+    // One can be in another one, which then keeps what this one has
+    val state = rememberSaveable(saver = RedrawnState.saver(version)) { RedrawnState(version, null) }
     if (state.shown == version) {
         key(SameHash(version)) {
             val registry = remember { SaveableStateRegistry(state.saved) { true }.also { state.registry = it } }
@@ -34,10 +37,16 @@ fun Redrawn(version: Any, content: @Composable () -> Unit) {
     }
 }
 
-private class RedrawnState(version: Any) {
+private class RedrawnState(version: Any, var saved: Map<String, List<Any?>>?) {
     var shown by mutableStateOf(version)
-    var saved: Map<String, List<Any?>>? = null
     var registry: SaveableStateRegistry? = null
+
+    companion object {
+        fun saver(version: Any) = Saver<RedrawnState, Map<String, List<Any?>>>(
+            save = { it.registry?.performSave() },
+            restore = { RedrawnState(version, it) },
+        )
+    }
 }
 
 /** What is saved is found by a hash of everything around it. */

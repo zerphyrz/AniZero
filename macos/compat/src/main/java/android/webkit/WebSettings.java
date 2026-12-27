@@ -59,6 +59,10 @@ public class WebSettings {
 
     public void setBlockNetworkImage(boolean value) {}
 
+    public boolean getBlockNetworkImage() {
+        return false;
+    }
+
     public void setLoadsImagesAutomatically(boolean value) {}
 
     public void setMediaPlaybackRequiresUserGesture(boolean value) {}

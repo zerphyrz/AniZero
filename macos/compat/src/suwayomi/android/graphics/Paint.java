@@ -69,6 +69,16 @@ public class Paint {
     private float           mStrokeWidth = 1.0f;
     private Cap             mStrokeCap = Cap.BUTT;
     private Typeface        mTypeface = Typeface.DEFAULT;
+    private Join            mStrokeJoin = Join.MITER;
+    private Align           mTextAlign = Align.LEFT;
+    private float           mTextScaleX = 1.0f;
+
+    private static final java.awt.font.FontRenderContext FONT_CONTEXT =
+        new java.awt.font.FontRenderContext(null, true, true);
+
+    private java.awt.font.LineMetrics metrics() {
+        return mTypeface.getFont().getLineMetrics("Ag", FONT_CONTEXT);
+    }
 
     private static final Object sCacheLock = new Object();
 
@@ -318,6 +328,9 @@ public class Paint {
         mFlags = paint.mFlags;
         mStyle = paint.mStyle;
         mStrokeWidth = paint.mStrokeWidth;
+        mStrokeJoin = paint.mStrokeJoin;
+        mTextAlign = paint.mTextAlign;
+        mTextScaleX = paint.mTextScaleX;
         mStrokeCap = paint.mStrokeCap;
         mTypeface = paint.mTypeface;
     }
@@ -537,11 +550,11 @@ public class Paint {
     }
 
     public Join getStrokeJoin() {
-        throw new RuntimeException("Stub!");
+        return mStrokeJoin;
     }
 
     public void setStrokeJoin(Join join) {
-        throw new RuntimeException("Stub!");
+        mStrokeJoin = join;
     }
 
     public boolean getFillPath(Path src, Path dst) {
@@ -661,11 +674,11 @@ public class Paint {
     }
 
     public Align getTextAlign() {
-        throw new RuntimeException("Stub!");
+        return mTextAlign;
     }
 
     public void setTextAlign(Align align) {
-        throw new RuntimeException("Stub!");
+        mTextAlign = align;
     }
 
     @NonNull
@@ -705,11 +718,11 @@ public class Paint {
     }
 
     public float getTextScaleX() {
-        throw new RuntimeException("Stub!");
+        return mTextScaleX;
     }
 
     public void setTextScaleX(float scaleX) {
-        throw new RuntimeException("Stub!");
+        mTextScaleX = scaleX;
     }
 
     public float getTextSkewX() {
@@ -780,11 +793,11 @@ public class Paint {
     }
 
     public float ascent() {
-        throw new RuntimeException("Stub!");
+        return -metrics().getAscent();
     }
 
     public float descent() {
-        throw new RuntimeException("Stub!");
+        return metrics().getDescent();
     }
 
     public static class FontMetrics {
@@ -834,14 +847,15 @@ public class Paint {
     }
 
     public float getFontMetrics(FontMetrics metrics) {
-        java.awt.Canvas c = new java.awt.Canvas();
-        java.awt.FontMetrics m = c.getFontMetrics(mTypeface.getFont());
-        metrics.top = m.getMaxDescent();
-        metrics.ascent = m.getAscent();
-        metrics.descent = m.getDescent();
-        metrics.bottom = m.getMaxAscent();
-        metrics.leading = m.getLeading();
-        return m.getLeading();
+        java.awt.font.LineMetrics m = metrics();
+        if (metrics != null) {
+            metrics.top = -m.getAscent();
+            metrics.ascent = -m.getAscent();
+            metrics.descent = m.getDescent();
+            metrics.bottom = m.getDescent();
+            metrics.leading = m.getLeading();
+        }
+        return m.getAscent() + m.getDescent() + m.getLeading();
     }
 
     public FontMetrics getFontMetrics() {
@@ -968,7 +982,15 @@ public class Paint {
     }
 
     public int getFontMetricsInt(FontMetricsInt fmi) {
-        throw new RuntimeException("Stub!");
+        FontMetrics m = getFontMetrics();
+        if (fmi != null) {
+            fmi.top = (int) Math.floor(m.top);
+            fmi.ascent = Math.round(m.ascent);
+            fmi.descent = Math.round(m.descent);
+            fmi.bottom = (int) Math.ceil(m.bottom);
+            fmi.leading = Math.round(m.leading);
+        }
+        return Math.round(m.descent) - Math.round(m.ascent) + Math.round(m.leading);
     }
 
     public FontMetricsInt getFontMetricsInt() {
@@ -986,59 +1008,14 @@ public class Paint {
     }
 
     public float measureText(char[] text, int index, int count) {
-        if (text == null) {
-            throw new IllegalArgumentException("text cannot be null");
-        }
-        if ((index | count) < 0 || index + count > text.length) {
-            throw new ArrayIndexOutOfBoundsException();
-        }
-
-        if (text.length == 0 || count == 0) {
-            return 0f;
-        }
-        int oldFlag = getFlags();
-        setFlags(getFlags() | (TEXT_RUN_FLAG_LEFT_EDGE | TEXT_RUN_FLAG_RIGHT_EDGE));
-        try {
-
-            if (!mHasCompatScaling) {
-                throw new RuntimeException("Stub!");
-            }
-
-            final float oldSize = getTextSize();
-            setTextSize(oldSize * mCompatScaling);
-            throw new RuntimeException("Stub!");
-            // setTextSize(oldSize);
-            // return (float) Math.ceil(w * mInvCompatScaling);
-        } finally {
-            setFlags(oldFlag);
-        }
+        return measureText(new String(text, index, count));
     }
 
     public float measureText(String text, int start, int end) {
-        if (text == null) {
-            throw new IllegalArgumentException("text cannot be null");
-        }
-        if ((start | end | (end - start) | (text.length() - end)) < 0) {
-            throw new IndexOutOfBoundsException();
-        }
-
-        if (text.length() == 0 || start == end) {
-            return 0f;
-        }
-        int oldFlag = getFlags();
-        setFlags(getFlags() | (TEXT_RUN_FLAG_LEFT_EDGE | TEXT_RUN_FLAG_RIGHT_EDGE));
-        try {
-            if (!mHasCompatScaling) {
-                throw new RuntimeException("Stub!");
-            }
-            final float oldSize = getTextSize();
-            setTextSize(oldSize * mCompatScaling);
-            throw new RuntimeException("Stub!");
-            // setTextSize(oldSize);
-            // return (float) Math.ceil(w * mInvCompatScaling);
-        } finally {
-            setFlags(oldFlag);
-        }
+        if (start == end) return 0f;
+        return new java.awt.font.TextLayout(
+            mTypeface.createWithFallback(text.substring(start, end)).getIterator(), FONT_CONTEXT
+        ).getAdvance() * mTextScaleX;
     }
 
     public float measureText(String text) {
@@ -1049,29 +1026,7 @@ public class Paint {
     }
 
     public float measureText(CharSequence text, int start, int end) {
-        if (text == null) {
-            throw new IllegalArgumentException("text cannot be null");
-        }
-        if ((start | end | (end - start) | (text.length() - end)) < 0) {
-            throw new IndexOutOfBoundsException();
-        }
-
-        if (text.length() == 0 || start == end) {
-            return 0f;
-        }
-        if (text instanceof String) {
-            return measureText((String)text, start, end);
-        }
-        if (text instanceof SpannedString ||
-            text instanceof SpannableString) {
-            return measureText(text.toString(), start, end);
-        }
-
-        char[] buf = TemporaryBuffer.obtain(end - start);
-        TextUtils.getChars(text, start, end, buf, 0);
-        float result = measureText(buf, 0, end - start);
-        TemporaryBuffer.recycle(buf);
-        return result;
+        return measureText(text.toString(), start, end);
     }
 
     public int breakText(char[] text, int index, int count,
@@ -1354,41 +1309,30 @@ public class Paint {
     }
 
     public void getTextBounds(String text, int start, int end, Rect bounds) {
-        if ((start | end | (end - start) | (text.length() - end)) < 0) {
-            throw new IndexOutOfBoundsException();
+        if (start == end) {
+            bounds.set(0, 0, 0, 0);
+            return;
         }
-        if (bounds == null) {
-            throw new NullPointerException("need bounds Rect");
-        }
-        throw new RuntimeException("Stub!");
+        java.awt.geom.Rectangle2D r = new java.awt.font.TextLayout(
+            mTypeface.createWithFallback(text.substring(start, end)).getIterator(), FONT_CONTEXT
+        ).getBounds();
+        bounds.set(
+            (int) Math.floor(r.getMinX()), (int) Math.floor(r.getMinY()),
+            (int) Math.ceil(r.getMaxX()), (int) Math.ceil(r.getMaxY())
+        );
     }
 
     public void getTextBounds(@NonNull CharSequence text, int start, int end,
             @NonNull Rect bounds) {
-        if ((start | end | (end - start) | (text.length() - end)) < 0) {
-            throw new IndexOutOfBoundsException();
-        }
-        if (bounds == null) {
-            throw new NullPointerException("need bounds Rect");
-        }
-        char[] buf = TemporaryBuffer.obtain(end - start);
-        TextUtils.getChars(text, start, end, buf, 0);
-        getTextBounds(buf, 0, end - start, bounds);
-        TemporaryBuffer.recycle(buf);
+        getTextBounds(text.toString(), start, end, bounds);
     }
 
     public void getTextBounds(char[] text, int index, int count, Rect bounds) {
-        if ((index | count) < 0 || index + count > text.length) {
-            throw new ArrayIndexOutOfBoundsException();
-        }
-        if (bounds == null) {
-            throw new NullPointerException("need bounds Rect");
-        }
-        throw new RuntimeException("Stub!");
+        getTextBounds(new String(text, index, count), 0, count, bounds);
     }
 
     public boolean hasGlyph(String string) {
-        throw new RuntimeException("Stub!");
+        return mTypeface.canDisplay(string);
     }
 
     public float getRunAdvance(char[] text, int start, int end, int contextStart, int contextEnd,
