@@ -48,7 +48,9 @@ jobs:
           macos/package.sh tools app 2>&1 | tee macos/build/build.txt
 
       - name: Run tests
-        run: cd macos && ./gradlew :app:test 2>&1 | tee build/unit-tests.txt
+        run: |
+          set -o pipefail
+          cd macos && ./gradlew :app:test 2>&1 | tee build/unit-tests.txt
 
       # Uses the app, and writes down which classes it needs
       - name: Test app

@@ -19,7 +19,6 @@ if [ "$part" = extensions ]; then
     click 247 287; shot 23-mangadex 12
     click 75 250; shot 24-mangadex-manga 8
     command "[" 2; command "[" 2
-    # A page in the engine of Safari
     exit
 fi
 
@@ -43,10 +42,12 @@ click 297 88; sleep 1; click 247 188; sleep 3; click 75 250; sleep 3; click 1194
 shot 11-reader 4
 key arrow-left; shot 12-reader-next 1
 key esc; sleep 1; command "[" 2; command "[" 2
-command 3; click 1220 295; shot 13-streaming 4
-command 5; shot 14-more
-command 1; shot 15-library
+command 5; shot 13-more
+command 1; shot 14-library
 sleep 15; usage idle; sleep 20; usage idle
+# While it shares something it goes on without a window
+command 3; click 1220 295; shot 15-streaming 4
 command w 2; shot 16-closed-window
 sleep 5; usage hidden; sleep 20; usage hidden
-open -a "$(dirname "$0")/app/build/compose/binaries/main/app/AniZero.app"; shot 17-opened-again 3
+open -a "$(dirname "$0")/app/build/compose/binaries/main/app/AniZero.app"; shot 17-opened-again 4
+pgrep -fl MacOS/AniZero > "$out/processes.txt"
