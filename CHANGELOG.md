@@ -10,6 +10,12 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [Unreleased]
+
+### Added
+
+- AniZero for macOS 14 and newer, for Macs with Apple silicon. It has the screens of the tablet version, the same settings, player, reader and extensions, and uses little energy when nothing is going on
+
 ## [v1.5.1] - 2026-12-27
 
 ### Improved

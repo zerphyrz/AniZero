@@ -35,6 +35,7 @@ start() {
             > /dev/null 2>&1 && break
         sleep 0.25
     done
+    osascript -e "tell application \"System Events\" to get size of window 1 of (first process whose unix id is $pid)" >> "$out/window.txt"
     echo "Window after $((i / 4)) s" >> "$out/window.txt"
     sleep 6
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid)

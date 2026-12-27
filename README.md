@@ -7,7 +7,7 @@
 ### Full-featured player and reader, based on [Aniyomi](https://github.com/aniyomiorg/aniyomi) and [Mihon](https://github.com/mihonapp/mihon).
 Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
 
-*Requires Android 8.0 or higher.*
+*Requires Android 8.0 or higher. There is also an app for Macs with Apple silicon and macOS 14 or newer.*
 
 </div>
 
@@ -35,6 +35,17 @@ Every push is also built by GitHub Actions: open the [Actions tab](https://githu
 
 AniZero installs next to Aniyomi. To move your library, create a backup in Aniyomi (*More → Data and storage*) and restore it in AniZero.
 
+## AniZero for macOS
+
+The Mac app is made from the same source code as the tablet version of the Android app: the same screens and settings, and it runs the same extensions. Backups of one can be restored in the other, and both find each other in the Streaming tab.
+
+1. Open the `.dmg` and drag AniZero to the Applications folder.
+2. It isn't signed by an Apple developer account, so macOS blocks the first start. Open *System Settings → Privacy & Security* and click *Open Anyway*, or run `xattr -cr /Applications/AniZero.app` in the Terminal.
+
+A right click does what a long press does on Android, and Cmd+1 to Cmd+5 open the tabs. [`macos`](./macos) has its source code, `macos/package.sh` builds the `.dmg` on a Mac with Xcode's command line tools and JDK 21.
+
+A few things work differently: a Mac can't open a hotspot from an app (it can join the one of a phone), other video players don't tell how far you watched, and some unusual extensions don't work.
+
 ## Adding extensions
 
 Go to *Settings → Browse → Manga extension repos* (or *Anime extension repos*), tap *Add* and paste the link of the store, for example one that ends in `/index.pb`.
@@ -58,7 +69,7 @@ Builds are signed with a temporary debug key unless these repository secrets are
 
 ## Credits
 
-AniZero is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi), which is based on [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi. Thank you to [everyone who contributed](https://github.com/aniyomiorg/aniyomi/graphs/contributors) to them. The parallel downloads are based on those of [Animetail](https://github.com/Animetailapp/Animetail).
+AniZero is a fork of [Aniyomi](https://github.com/aniyomiorg/aniyomi), which is based on [Mihon](https://github.com/mihonapp/mihon) and Tachiyomi. Thank you to [everyone who contributed](https://github.com/aniyomiorg/aniyomi/graphs/contributors) to them. The parallel downloads are based on those of [Animetail](https://github.com/Animetailapp/Animetail). The Mac app uses Android replacements of the [Suwayomi Server](https://github.com/Suwayomi/Suwayomi-Server) (in `macos/compat/src/suwayomi`, Mozilla Public License 2.0).
 
 ## Disclaimer
 
