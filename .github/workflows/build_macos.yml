@@ -1,0 +1,67 @@
+name: macOS app
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - macos-app
+    paths:
+      - macos/**
+      - .github/workflows/build_macos.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build app
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up JDK
+        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        with:
+          java-version: 21
+          distribution: temurin
+
+      - name: Set up gradle
+        uses: gradle/actions/setup-gradle@94baf225fe0a508e581a564467443d0e2379123b # v4.3.0
+
+      - name: Build app
+        run: |
+          mkdir -p macos/build
+          set -o pipefail
+          macos/package.sh tools app 2>&1 | tee macos/build/build.txt
+
+      # Uses the app, and writes down which classes it needs
+      - name: Test app
+        run: |
+          brew install --quiet cliclick
+          TEST_OPTIONS="-XX:DumpLoadedClassList=$PWD/macos/build/classes.txt" macos/test.sh
+          mv macos/build/test macos/build/test-first
+
+      - name: Package app
+        run: |
+          macos/package.sh archive dmg
+          macos/test.sh
+
+      - name: Publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd macos/build
+          zip -qr test-results.zip test test-first ./*.txt || true
+          gh release delete macos-test --yes --cleanup-tag || true
+          gh release create macos-test --prerelease --title "macOS test build" \
+            --notes "Made by the build of ${{ github.sha }}, to check it." --target ${{ github.sha }} \
+            test-results.zip $(ls AniZero-*.dmg 2>/dev/null)

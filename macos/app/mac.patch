@@ -1,0 +1,215 @@
+Changes to the files of the Android app, see shared-sources.gradle.kts.
+
+@ eu/kanade/presentation/more/onboarding/OnboardingScreen.kt
+-            PermissionStep(),
+
+@ eu/kanade/presentation/entries/manga/components/MangaCoverDialog.kt
+-                AndroidView(
+-...
+-                    modifier = Modifier.fillMaxSize(),
+-                )
++                ZoomableCover(
++                    request = ImageRequest.Builder(coil3.PlatformContext.INSTANCE)
++                        .data(manga)
++                        .size(Size.ORIGINAL)
++                        .memoryCachePolicy(CachePolicy.DISABLED)
++                        .build(),
++                    contentPadding = contentPadding,
++                    onClick = onDismissRequest,
++                )
+-            val statusBarPaddingPx = with(LocalDensity.current) { contentPadding.calculateTopPadding().roundToPx() }
+-            val bottomPaddingPx = with(LocalDensity.current) { contentPadding.calculateBottomPadding().roundToPx() }
+
+-import androidx.compose.ui.viewinterop.AndroidView
++import app.anizero.mac.ZoomableCover
+
+-import android.graphics.Bitmap
+
+-import android.graphics.drawable.BitmapDrawable
+
+-import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
+
+-import androidx.core.view.updatePadding
+
+@ eu/kanade/presentation/entries/anime/components/AnimeImagesDialog.kt
+-                    AndroidView(
+-...
+-                        modifier = Modifier.fillMaxSize(),
+-                    )
++                    ZoomableCover(
++                        request = ImageRequest.Builder(coil3.PlatformContext.INSTANCE)
++                            .data(anime)
++                            .useBackground(page == 1)
++                            .size(Size.ORIGINAL)
++                            .memoryCachePolicy(CachePolicy.DISABLED)
++                            .build(),
++                        contentPadding = contentPadding,
++                        onClick = onDismissRequest,
++                    )
+-            val statusBarPaddingPx = with(LocalDensity.current) { contentPadding.calculateTopPadding().roundToPx() }
+-            val bottomPaddingPx = with(LocalDensity.current) { contentPadding.calculateBottomPadding().roundToPx() }
+
+-import androidx.compose.ui.viewinterop.AndroidView
++import app.anizero.mac.ZoomableCover
+
+-import android.graphics.Bitmap
+
+-import android.graphics.drawable.BitmapDrawable
+
+-import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
+
+-import androidx.core.view.updatePadding
+
+@ eu/kanade/tachiyomi/data/coil/AnimeImageFetcher.kt
+-        val uniFile = UniFile.fromUri(options.context, urlString.toUri())!!
++        val uniFile = UniFile.fromUri(app.anizero.mac.MacContext, urlString.toUri())!!
+
+@ eu/kanade/tachiyomi/data/coil/MangaCoverFetcher.kt
+-        val uniFile = UniFile.fromUri(options.context, urlString.toUri())!!
++        val uniFile = UniFile.fromUri(app.anizero.mac.MacContext, urlString.toUri())!!
+
+@ eu/kanade/presentation/reader/settings/ReaderSettingsDialog.kt
+-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+
+-                    window?.setDimAmount(0f)
+
+-                    window?.setDimAmount(0.5f)
+
+-import androidx.compose.ui.platform.LocalView
+
+-import androidx.compose.ui.window.DialogWindowProvider
+
+@ eu/kanade/tachiyomi/data/stream/StreamLibrary.kt
+-    private fun StreamNode.ffmpegInput(): String = when (this) {
+-        is FileStreamNode -> key
+-        else -> FFmpegKitConfig.getSafParameterForRead(context, (this as DocumentStreamNode).uri)
+-    }
++    private fun StreamNode.ffmpegInput(): String = key
+
+@ eu/kanade/presentation/browse/anime/components/BrowseAnimeIcons.kt
+-                val appResources = context.packageManager.getResourcesForApplication(appInfo)
+
+-                    appResources.getDrawableForDensity(appInfo.icon, density, null)!!
++                    appInfo.loadIcon(context.packageManager)!!
+
+@ eu/kanade/presentation/browse/manga/components/BrowseMangaIcons.kt
+-                val appResources = context.packageManager.getResourcesForApplication(appInfo)
+
+-                    appResources.getDrawableForDensity(appInfo.icon, density, null)!!
++                    appInfo.loadIcon(context.packageManager)!!
+
+@ eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt
+-        val path = (if (isContentUri) uri.openContentFd(activity) else url)
+-            ?: return
++        val path = if (url.startsWith("file:")) uri.path!! else url
+-        runCatching {
+-            activity.setPictureInPictureParams(activity.createPipParams())
+-        }
+
+-        if (showStatusBar) {
+-            activity.windowInsetsController.show(WindowInsetsCompat.Type.statusBars())
+-        }
+
+-        activity.windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
+
+-                val dm = DisplayMetrics()
+-                activity.windowManager.defaultDisplay.getRealMetrics(dm)
+-                ratio = dm.widthPixels / dm.heightPixels.toDouble()
++                ratio = app.anizero.mac.MacWindow.ratio
+-    fun cycleScreenRotations() {
+-...
+-    }
++    fun cycleScreenRotations() = app.anizero.mac.MacWindow.toggleFullscreen()
+
+-import androidx.core.view.WindowInsetsCompat
+
+@ eu/kanade/presentation/more/settings/screen/SettingsSearchScreen.kt
+-                                        add(AYMR.strings.label_player_settings.getString(context))
++                                        add(playerTitle)
+
+-    val context = LocalContext.current
++    val playerTitle = stringResource(AYMR.strings.label_player_settings)
+
+@ eu/kanade/presentation/more/settings/screen/about/OpenSourceLicensesScreen.kt
+-import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
++import androidx.compose.runtime.getValue
++import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
++import com.mikepenz.aboutlibraries.ui.compose.m3.rememberLibraries
+
+-            LibrariesContainer(
++            val libraries by rememberLibraries {
++                app.anizero.mac.MacContext.assets.open("aboutlibraries.json").use { it.readBytes().decodeToString() }
++            }
++            LibrariesContainer(
++                libraries = libraries,
+
+@ eu/kanade/tachiyomi/data/backup/create/BackupCreator.kt
+-                dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
++                dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename.orEmpty()) }
+
+@ eu/kanade/tachiyomi/data/download/anime/AnimeDownloader.kt
+-                    if (it.returnCode.isValueSuccess) {
++                    if (it.getReturnCode()?.isValueSuccess() == true) {
+
+@ eu/kanade/tachiyomi/data/stream/StreamDiscovery.kt
+-            hostAddresses
++            listOfNotNull(host)
+
+@ eu/kanade/tachiyomi/ui/player/PlayerViewModel.kt
+-    override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
++    override fun <T : ViewModel> create(modelClass: kotlin.reflect.KClass<T>, extras: CreationExtras): T {
+
+@ eu/kanade/tachiyomi/ui/download/manga/MangaDownloadQueueTab.kt
+-            DownloadQueueScreen(
++            MangaDownloadQueueScreen(
+
+@ eu/kanade/tachiyomi/ui/stream/StreamingScreenModel.kt
+-        val folder = DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri))
++        val folder = uri
+
+@ eu/kanade/tachiyomi/util/system/AnimationExtensions.kt
+-    get() = Settings.Global.getFloat(this.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
++    get() = 1f
+
+@ eu/kanade/presentation/more/settings/screen/player/PlayerSettingsPlayerScreen.kt
+-val externalPlayers = listOf(
++val externalPlayers = listOf(
++    app.anizero.mac.MacPlayers.IINA,
+
+@ eu/kanade/presentation/more/settings/screen/SettingsAppearanceScreen.kt
+-                Preference.PreferenceItem.TextPreference(
+-                    title = stringResource(AYMR.strings.pref_custom_app_icon_add),
+-                    subtitle = stringResource(AYMR.strings.pref_custom_app_icon_add_summary),
+-                    enabled = hasCustomIcon,
+-                    onClick = ::addToHomeScreen,
+-                ),
+
+@ eu/kanade/tachiyomi/data/coil/AnimeImageFetcher.kt
+-            cover.startsWith("/") || cover.startsWith("file://") -> Type.File
+-            cover.startsWith("content") -> Type.URI
++            cover.startsWith("/") -> Type.File
++            cover.startsWith("file:") -> Type.URI
+
+@ eu/kanade/tachiyomi/data/coil/MangaCoverFetcher.kt
+-            cover.startsWith("/") || cover.startsWith("file://") -> Type.File
+-            cover.startsWith("content") -> Type.URI
++            cover.startsWith("/") -> Type.File
++            cover.startsWith("file:") -> Type.URI
+
+@ eu/kanade/domain/custominfo/UpdateInfo.kt
+-            url.startsWith("content") -> app.contentResolver.openInputStream(url.toUri())?.use { it.readBytes() }
++            url.startsWith("file:") -> app.contentResolver.openInputStream(url.toUri())?.use { it.readBytes() }
+
+@ eu/kanade/presentation/stream/StreamingScreen.kt
+-            item(key = "hotspot") {
+-                val isOn = share.hotspot is StreamHotspot.State.On || share.hotspot is StreamHotspot.State.Starting
++            // Apps can't turn on the one of a Mac
++            if (StreamHotspot.IS_SUPPORTED) item(key = "hotspot") {
++                val isOn = share.hotspot is StreamHotspot.State.On || share.hotspot is StreamHotspot.State.Starting
+
+-            Text(stringResource(AYMR.strings.stream_no_network), style = MaterialTheme.typography.bodyMedium)
++            // Without the part about the hotspot
++            Text(
++                stringResource(AYMR.strings.stream_no_network).substringBefore(',').removeSuffix(".") + ".",
++                style = MaterialTheme.typography.bodyMedium,
++            )

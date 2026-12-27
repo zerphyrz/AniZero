@@ -1,0 +1,33 @@
+# Files of the Android app that the Mac app doesn't have. A file it has its own version of is not listed:
+# that one is in src/main/kotlin with the same path.
+
+eu/kanade/tachiyomi/App\.kt
+eu/kanade/tachiyomi/crash/.*
+eu/kanade/tachiyomi/ui/main/.*
+eu/kanade/tachiyomi/ui/security/.*
+eu/kanade/tachiyomi/ui/base/.*
+eu/kanade/tachiyomi/ui/deeplink/.*Activity\.kt
+eu/kanade/tachiyomi/ui/setting/track/(BaseOAuthLoginActivity|TrackLoginActivity)\.kt
+eu/kanade/tachiyomi/ui/webview/.*
+eu/kanade/presentation/webview/.*
+eu/kanade/presentation/crash/.*
+eu/kanade/tachiyomi/widget/.*
+eu/kanade/tachiyomi/util/view/.*
+eu/kanade/tachiyomi/util/system/(TvUtils|AuthenticatorUtil|CustomAppIcon)\.kt
+
+# Extensions are loaded in another way
+eu/kanade/tachiyomi/extension/(anime|manga)/installer/.*
+eu/kanade/tachiyomi/extension/(anime|manga)/util/.*(Activity|Service)\.kt
+
+# Lists of Android views
+eu/kanade/tachiyomi/ui/download/(anime|manga)/.*(Adapter|Holder|HeaderItem|DownloadItem)\.kt
+
+# The reader and the player have their own window here
+eu/kanade/tachiyomi/ui/reader/viewer/(GestureDetectorWithLongTap|Reader.*)\.kt
+eu/kanade/tachiyomi/ui/reader/viewer/pager/Pager(|PageHolder|TransitionHolder|ViewerAdapter)\.kt
+eu/kanade/tachiyomi/ui/reader/viewer/webtoon/Webtoon(Adapter|BaseHolder|Frame|LayoutManager|PageHolder|RecyclerView|SubsamplingImageView|TransitionHolder)\.kt
+eu/kanade/tachiyomi/ui/reader/(ReaderActivity|ReaderNavigationOverlayView)\.kt
+eu/kanade/tachiyomi/ui/player/(PlayerActivity|AniyomiMPVView|PipActions)\.kt
+
+# There was no Mac app before, so there is nothing to bring up to date
+mihon/core/migration/migrations/.*

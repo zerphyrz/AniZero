@@ -1,0 +1,7 @@
+@ tachiyomi/data/release/ReleaseServiceImpl.kt
+-        val map = release.assets.associate { asset ->
+-            BUILD_TYPES.find { "-$it" in asset.name } to asset.downloadLink
+-        }
+-
+-        return map[Build.SUPPORTED_ABIS[0]] ?: map[null]
++        return release.assets.firstOrNull { it.name.endsWith(".dmg") }?.downloadLink
