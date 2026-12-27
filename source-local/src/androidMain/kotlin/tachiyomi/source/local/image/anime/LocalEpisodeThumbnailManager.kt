@@ -10,19 +10,19 @@ import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import java.io.InputStream
 
-private const val DEFAULT_THUMBNAIL_NAME = "thumbnail.jpg"
-
 actual class LocalEpisodeThumbnailManager(
     private val context: Context,
     private val fileSystem: LocalAnimeSourceFileSystem,
 ) {
 
-    actual fun find(animeUrl: String, fileName: String): UniFile? {
-        return fileSystem.getFilesInAnimeDirectory(animeUrl)
-            // Get all file whose names contain the episode name and the word 'thumbnail'
-            .filter { it.isFile && it.nameWithoutExtension.equals(fileName, ignoreCase = true) }
-            // Get the first actual image
-            .firstOrNull { ImageUtil.isImage(it.name) { it.openInputStream() } }
+    actual fun findAll(files: List<UniFile>): LocalEpisodeThumbnails {
+        val thumbnails = files.mapNotNull { file ->
+            val name = file.nameWithoutExtension ?: return@mapNotNull null
+            if (!name.endsWith(LocalEpisodeThumbnails.SUFFIX, ignoreCase = true)) return@mapNotNull null
+            if (!ImageUtil.isImage(file.name) { file.openInputStream() }) return@mapNotNull null
+            name to file
+        }
+        return LocalEpisodeThumbnails(thumbnails.toMap())
     }
 
     actual fun update(anime: SAnime, episode: SEpisode, inputStream: InputStream): UniFile? {
@@ -32,8 +32,8 @@ actual class LocalEpisodeThumbnailManager(
             return null
         }
 
-        val fileName = "${episode.name}-$DEFAULT_THUMBNAIL_NAME"
-        val targetFile = find(anime.url, fileName) ?: directory.createFile(fileName)!!
+        val targetFile = findAll(fileSystem.getFilesInAnimeDirectory(anime.url)).find(episode)
+            ?: directory.createFile("${LocalEpisodeThumbnails.nameOf(episode)}.jpg")!!
 
         inputStream.use { input ->
             targetFile.openOutputStream().use { output ->

@@ -36,7 +36,7 @@ class StreamBeacon(private val network: StreamNetwork) {
         scope.launch(Dispatchers.IO) {
             while (true) {
                 broadcast(answer, ANSWER_PORT)
-                delay(INTERVAL)
+                delay(SHARE_INTERVAL)
             }
         }
     }
@@ -128,6 +128,9 @@ class StreamBeacon(private val network: StreamNetwork) {
         private const val LISTEN_TIME_MS = 1000L
         private const val ANSWER_TIME_MS = 2000L
         private val INTERVAL = 4.seconds
+
+        // Questions are answered right away, this is for networks that don't let them through
+        private val SHARE_INTERVAL = 10.seconds
 
         private fun DatagramPacket.text() = String(data, offset, length)
 

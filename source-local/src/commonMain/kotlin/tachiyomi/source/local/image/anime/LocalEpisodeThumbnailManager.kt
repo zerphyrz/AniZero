@@ -7,7 +7,8 @@ import java.io.InputStream
 
 expect class LocalEpisodeThumbnailManager {
 
-    fun find(animeUrl: String, fileName: String): UniFile?
+    /** Finds the thumbnails in the [files] of an anime, which were already listed. */
+    fun findAll(files: List<UniFile>): LocalEpisodeThumbnails
 
     fun update(anime: SAnime, episode: SEpisode, inputStream: InputStream): UniFile?
 }

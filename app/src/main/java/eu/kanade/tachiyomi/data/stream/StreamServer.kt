@@ -4,6 +4,7 @@ import fi.iki.elonen.NanoHTTPD
 import kotlinx.serialization.encodeToString
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.URLEncoder
 
@@ -133,7 +134,7 @@ class StreamServer(
                 newFixedLengthResponse(status, mime, null, 0).apply { addHeader("Content-Length", "$count") }
             } else {
                 stream.channel.position(sent.first)
-                newFixedLengthResponse(status, mime, stream, count)
+                newFixedLengthResponse(status, mime, UsedStream(stream), count)
             }
             response.addHeader("Accept-Ranges", "bytes")
             if (range != null) response.addHeader("Content-Range", "bytes ${sent.first}-${sent.last}/$length")
@@ -141,6 +142,14 @@ class StreamServer(
         } catch (e: Exception) {
             stream.close()
             throw e
+        }
+    }
+
+    /** A player may read a whole film with a single request. */
+    private inner class UsedStream(stream: InputStream) : FilterInputStream(stream) {
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            lastUsed = System.currentTimeMillis()
+            return super.read(buffer, offset, length)
         }
     }
 

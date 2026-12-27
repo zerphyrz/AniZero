@@ -17,9 +17,13 @@ actual class LocalAnimeCoverManager(
 ) {
 
     actual fun find(animeUrl: String): UniFile? {
-        return fileSystem.getFilesInAnimeDirectory(animeUrl)
-            // Get all file whose names start with 'cover'
-            .filter { it.isFile && it.nameWithoutExtension.equals("cover", ignoreCase = true) }
+        return find(fileSystem.getFilesInAnimeDirectory(animeUrl))
+    }
+
+    actual fun find(files: List<UniFile>): UniFile? {
+        return files
+            // The system is asked for the type of each file, but it's known by its name
+            .filter { it.nameWithoutExtension.equals("cover", ignoreCase = true) && it.isFile }
             // Get the first actual image
             .firstOrNull { ImageUtil.isImage(it.name) { it.openInputStream() } }
     }

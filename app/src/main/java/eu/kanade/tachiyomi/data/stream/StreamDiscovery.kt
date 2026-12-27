@@ -28,6 +28,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.net.Inet4Address
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 data class FoundStreamDevice(val info: StreamInfo, val address: StreamAddress)
@@ -83,9 +84,11 @@ class StreamDiscovery(
                 coroutineScope {
                     launch { announced().collect(::add) }
                     delay(SCAN_DELAY)
+                    var pause = SCAN_INTERVAL
                     while (true) {
                         scan(::add)
-                        delay(SCAN_INTERVAL)
+                        delay(pause)
+                        pause = (pause * 2).coerceAtMost(MAX_SCAN_INTERVAL)
                     }
                 }
             }
@@ -223,6 +226,7 @@ class StreamDiscovery(
         val NETWORK_INTERVAL = 3.seconds
         val SCAN_DELAY = 1.seconds
         val SCAN_INTERVAL = 30.seconds
+        val MAX_SCAN_INTERVAL = 4.minutes
         val PROBE_INTERVAL = 5.seconds
         val RESOLVE_TIMEOUT = 5.seconds
         val LOCATE_TIMEOUT = 15.seconds

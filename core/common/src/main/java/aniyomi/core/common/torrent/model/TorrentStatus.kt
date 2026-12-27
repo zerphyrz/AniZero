@@ -9,6 +9,9 @@ data class TorrentStatus(
     val hash: String,
     val name: String? = null,
     val title: String? = null,
+    /** Added, getting its metadata, preloading, working, closed or only saved. */
+    @SerialName("stat")
+    val state: Int = 0,
     @SerialName("active_peers")
     val activePeers: Int = 0,
     @SerialName("connected_seeders")
@@ -20,4 +23,8 @@ data class TorrentStatus(
     /** The files without the padding some torrent creators put between them. */
     val files: List<FileStats>
         get() = fileStats.filterNot { "/.pad/" in "/${it.path}" }
+
+    companion object {
+        const val LAST_ACTIVE_STATE = 3
+    }
 }

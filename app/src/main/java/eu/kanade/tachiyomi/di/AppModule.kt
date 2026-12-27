@@ -66,6 +66,7 @@ import tachiyomi.mi.data.AnimeDatabase
 import tachiyomi.source.local.entries.anime.LocalAnimeFetchTypeManager
 import tachiyomi.source.local.image.anime.LocalAnimeBackgroundManager
 import tachiyomi.source.local.image.anime.LocalAnimeCoverManager
+import tachiyomi.source.local.image.anime.LocalAnimeImages
 import tachiyomi.source.local.image.anime.LocalEpisodeThumbnailManager
 import tachiyomi.source.local.image.manga.LocalMangaCoverManager
 import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
@@ -245,6 +246,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { LocalAnimeCoverManager(app, get()) }
         addSingletonFactory { LocalAnimeFetchTypeManager(app, get()) }
         addSingletonFactory { LocalEpisodeThumbnailManager(app, get()) }
+        addSingletonFactory { LocalAnimeImages(app, get(), get(), get(), get()) }
 
         addSingletonFactory { StorageManager(app, get()) }
 

@@ -160,7 +160,7 @@ class SyncEpisodesWithSource(
                             fillermark = sourceEpisode.fillermark,
                         )
                     }
-                    if (toChangeEpisode.previewUrl.isNullOrBlank()) {
+                    if (toChangeEpisode.previewUrl.isNullOrBlank() || source.isLocal()) {
                         toChangeEpisode = toChangeEpisode.copy(
                             previewUrl = sourceEpisode.previewUrl,
                         )

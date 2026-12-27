@@ -36,6 +36,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.injectLazy
 import java.io.IOException
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Shares the anime of this device while it runs, see [StreamServer]. */
@@ -132,14 +133,14 @@ class StreamShareService : Service() {
         }
         server = started
 
-        // Both go to sleep with the screen otherwise, and the video stops
+        // It goes to sleep with the screen otherwise, and doesn't answer
         wakeLock = getSystemService<PowerManager>()
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AniZero:share")
             ?.apply { acquire() }
         @Suppress("DEPRECATION")
         wifiLock = applicationContext.getSystemService<WifiManager>()
             ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AniZero:share")
-            ?.apply { acquire() }
+            ?.apply { setReferenceCounted(false) }
 
         // Questions of devices that look for this one are dropped without it on many devices
         multicastLock = applicationContext.getSystemService<WifiManager>()
@@ -164,7 +165,10 @@ class StreamShareService : Service() {
                         state.copy(addresses = addresses.map { "http://$it:${started.listeningPort}" })
                     }
                 }
-                if (System.currentTimeMillis() - started.lastUsed > IDLE_TIMEOUT.inWholeMilliseconds) {
+                val unusedFor = System.currentTimeMillis() - started.lastUsed
+                // Full speed costs a lot of battery, and is only needed while something is watched
+                if (unusedFor < FULL_SPEED_TIME.inWholeMilliseconds) wifiLock?.acquire() else wifiLock?.release()
+                if (unusedFor > IDLE_TIMEOUT.inWholeMilliseconds) {
                     // It was forgotten, and keeps the device awake
                     stopSelf()
                     return@launch
@@ -224,7 +228,8 @@ class StreamShareService : Service() {
 
         private const val SOCKET_TIMEOUT = 30_000
         private val ADDRESS_INTERVAL = 4.seconds
-        private val IDLE_TIMEOUT = 3.hours
+        private val FULL_SPEED_TIME = 2.minutes
+        private val IDLE_TIMEOUT = 1.hours
 
         private val _state = MutableStateFlow(State())
         val state = _state.asStateFlow()

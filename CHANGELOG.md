@@ -10,6 +10,22 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Fixed` - for any bug fixes.
 - `Other` - for technical stuff.
 
+## [v1.5.1] - 2026-12-27
+
+### Improved
+
+- Local anime open right away. A picture was made from every single video before any episode was shown, each time the anime was refreshed. Now the episodes are shown first, and only missing pictures are made afterwards, one by one while the anime is open
+- The lists of local anime and manga load faster, as each folder is only read once
+- Less battery use
+  - The torrent server's service stops 2 minutes after the last torrent was used. It kept running until it was stopped by hand
+  - Sharing anime keeps the Wi-Fi at full speed only while something is watched, and stops after an hour without viewers instead of 3
+  - Devices in the network are searched less often when the Streaming tab stays open
+  - Manga updates use a single request with extensions that support it
+
+### Fixed
+
+- "getMangaUpdate must not be called concurrently for same manga" is no longer shown when a manga is opened or refreshed
+
 ## [v1.5.0] - 2026-12-27
 
 ### Added

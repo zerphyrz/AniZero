@@ -89,7 +89,11 @@ actual class LocalMangaSource(
 
         var mangaDirs = fileSystem.getFilesInBaseDirectory()
             // Filter out files that are hidden and is not a folder
-            .filter { it.isDirectory && !it.name.orEmpty().startsWith('.') }
+            .filterNot { it.name.orEmpty().startsWith('.') }
+            // The system is asked about each one, which takes long one after the other
+            .map { file -> async { file.takeIf { it.isDirectory } } }
+            .awaitAll()
+            .filterNotNull()
             .distinctBy { it.name }
             .filter {
                 if (lastModifiedLimit == 0L && query.isBlank()) {
@@ -242,7 +246,8 @@ actual class LocalMangaSource(
 
     // Chapters
     override suspend fun getChapterList(manga: SManga): List<SChapter> = withIOContext {
-        val chaptersData = fileSystem.getFilesInMangaDirectory(manga.url)
+        val files = fileSystem.getFilesInMangaDirectory(manga.url)
+        val chaptersData = files
             .firstOrNull {
                 it.extension == "json" && it.nameWithoutExtension == "chapters"
             }?.let { file ->
@@ -251,10 +256,10 @@ actual class LocalMangaSource(
                 }.getOrNull()
             }
 
-        val chapters = fileSystem.getFilesInMangaDirectory(manga.url)
+        val chapters = files
             // Only keep supported formats
             .filterNot { it.name.orEmpty().startsWith('.') }
-            .filter { it.isDirectory || ArchiveManga.isSupported(it) || it.extension.equals("epub", true) }
+            .filter { ArchiveManga.isSupported(it) || it.extension.equals("epub", true) || it.isDirectory }
             .map { chapterFile ->
                 SChapter.create().apply {
                     url = "${manga.url}/${chapterFile.name}"

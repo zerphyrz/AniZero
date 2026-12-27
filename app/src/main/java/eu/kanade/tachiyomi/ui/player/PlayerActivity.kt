@@ -297,9 +297,15 @@ class PlayerActivity : BaseActivity() {
         onNewIntent(this.intent)
     }
 
+    private var usesTorrentServer = false
+
     override fun onDestroy() {
         player.isExiting = true
 
+        if (usesTorrentServer) {
+            usesTorrentServer = false
+            TorrentServerService.players.decrementAndGet()
+        }
         httpServer?.stop()
         httpServer = null
         if (viewModel.currentSource.value is StreamSource) Injekt.get<StreamNetwork>().release()
@@ -1100,6 +1106,10 @@ class PlayerActivity : BaseActivity() {
             video.videoUrl.startsWith("magnet") ||
             video.videoUrl.endsWith("torrent")
         ) {
+            if (!usesTorrentServer) {
+                usesTorrentServer = true
+                TorrentServerService.players.incrementAndGet()
+            }
             launchIO {
                 try {
                     TorrentServerService.start()

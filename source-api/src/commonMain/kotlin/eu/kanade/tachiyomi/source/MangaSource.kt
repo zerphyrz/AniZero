@@ -5,7 +5,10 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.util.awaitSingle
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import rx.Observable
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A basic interface for creating a source. It could be an online source, a local source, etc.
@@ -43,9 +46,11 @@ interface MangaSource {
         fetchDetails: Boolean,
         fetchChapters: Boolean,
     ): SMangaUpdate {
+        // Both can be fetched at the same time, and some sources change the manga they're given
+        val mangaOfChapters = manga.copy()
         return SMangaUpdate(
             manga = { if (fetchDetails) getMangaDetails(manga) else manga },
-            chapters = { if (fetchChapters) getChapterList(manga) else chapters },
+            chapters = { if (fetchChapters) getChapterList(mangaOfChapters) else chapters },
         )
     }
 
@@ -108,16 +113,32 @@ interface MangaSource {
         throw IllegalStateException("Not used")
 }
 
+private val updateLocks = ConcurrentHashMap<String, Mutex>()
+
+/**
+ * Calls [MangaSource.getMangaUpdate], but never twice at the same time for the same [manga], which newer
+ * extensions refuse with an error. What's in the returned update can be fetched at the same time.
+ */
+suspend fun MangaSource.fetchMangaUpdate(
+    manga: SManga,
+    fetchDetails: Boolean,
+    fetchChapters: Boolean,
+): SMangaUpdate {
+    return updateLocks.getOrPut("$id/${manga.url}") { Mutex() }.withLock {
+        getMangaUpdate(manga, emptyList(), fetchDetails, fetchChapters)
+    }
+}
+
 /**
  * Fetches only the updated details of the [manga].
  */
 suspend fun MangaSource.fetchMangaDetailsUpdate(manga: SManga): SManga {
-    return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
+    return fetchMangaUpdate(manga, fetchDetails = true, fetchChapters = false).manga()
 }
 
 /**
  * Fetches only the available chapters of the [manga].
  */
 suspend fun MangaSource.fetchChapterListUpdate(manga: SManga): List<SChapter> {
-    return getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
+    return fetchMangaUpdate(manga, fetchDetails = false, fetchChapters = true).chapters()
 }

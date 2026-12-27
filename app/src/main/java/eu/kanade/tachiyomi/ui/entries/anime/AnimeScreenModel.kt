@@ -22,7 +22,9 @@ import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
+import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
+import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
 import eu.kanade.domain.track.anime.interactor.RefreshAnimeTracks
@@ -92,6 +94,7 @@ import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.model.NoSeasonsException
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.entries.anime.repository.FusedEpisodeRepository
@@ -113,6 +116,7 @@ import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.isLocal
+import tachiyomi.source.local.image.anime.LocalAnimeImages
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
@@ -155,6 +159,7 @@ class AnimeScreenModel(
     private val filterEpisodesForDownload: FilterEpisodesForDownload = Injekt.get(),
     private val updateAnimeFromRemote: UpdateAnimeFromRemote = Injekt.get(),
     private val torrentServerUtils: TorrentServerUtils = Injekt.get(),
+    private val localAnimeImages: LocalAnimeImages = Injekt.get(),
     internal val setAnimeViewerFlags: SetAnimeViewerFlags = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<AnimeScreenModel.State>(State.Loading) {
@@ -373,6 +378,37 @@ class AnimeScreenModel(
                 snackbarHostState.showSnackbar(message = message)
             }
         }
+    }
+
+    /** Makes the images of a local anime that it doesn't have yet, until it's cancelled. */
+    suspend fun createMissingImages() {
+        val state = successState ?: return
+        if (!state.source.isLocal() || state.anime.fetchType != FetchType.Episodes) return
+        val episodes = getEpisodesByAnimeId.await(animeId).sortedBy { it.sourceOrder }
+        val idsByUrl = episodes.associate { it.url to it.id }
+        // The anime gets the image of its first episode, then it goes on from the top of the list
+        val ordered = episodes.takeLast(1) + episodes.dropLast(1)
+        localAnimeImages.createMissing(
+            anime = state.anime.toSAnime(),
+            episodes = ordered.map { it.toSEpisode() },
+            onAnimeImages = { images ->
+                val now = System.currentTimeMillis()
+                updateAnime.await(
+                    AnimeUpdate(
+                        id = animeId,
+                        thumbnailUrl = images.thumbnail_url,
+                        coverLastModified = now,
+                        backgroundUrl = images.background_url,
+                        backgroundLastModified = now,
+                    ),
+                )
+            },
+            onThumbnail = { episode ->
+                updateEpisode.await(
+                    EpisodeUpdate(id = idsByUrl.getValue(episode.url), previewUrl = episode.preview_url),
+                )
+            },
+        )
     }
 
     // Anime info - start

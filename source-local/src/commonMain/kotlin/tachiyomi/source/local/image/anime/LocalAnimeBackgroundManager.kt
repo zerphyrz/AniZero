@@ -8,5 +8,8 @@ expect class LocalAnimeBackgroundManager {
 
     fun find(animeUrl: String): UniFile?
 
+    /** Looks for it in the [files] of the anime, which were already listed. */
+    fun find(files: List<UniFile>): UniFile?
+
     fun update(anime: SAnime, inputStream: InputStream): UniFile?
 }

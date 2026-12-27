@@ -81,6 +81,14 @@ class TorrentServerApi(
         }
     }
 
+    /** @return whether a torrent is being downloaded, shared or prepared. */
+    suspend fun hasActiveTorrents(): Boolean {
+        return network.client.newCall(torrentRequest("list", "")).awaitSuccess().use { response ->
+            json.decodeFromString<List<TorrentStatus>>(response.body.string())
+                .any { it.state <= TorrentStatus.LAST_ACTIVE_STATE }
+        }
+    }
+
     /** Stops the torrent and forgets about it. */
     suspend fun removeTorrent(hash: String) {
         network.client.newCall(torrentRequest("rem", hash)).await().close()
