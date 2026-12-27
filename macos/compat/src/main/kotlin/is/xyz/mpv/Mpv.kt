@@ -10,6 +10,7 @@ import com.sun.jna.NativeLong
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 
 /** The functions of libmpv that are used, by their C names. */
@@ -118,11 +119,30 @@ internal object Mpv {
         lib.mpv_terminate_destroy(mpv)
     }
 
-    fun setOption(name: String, value: String) = use { lib.mpv_set_option_string(it, name, value) } ?: -1
+    fun setOption(name: String, value: String) = use { setNew(it, name, value, lib::mpv_set_option_string) } ?: -1
 
-    fun set(name: String, value: String): Int = use { lib.mpv_set_property_string(it, name, value) } ?: -1
+    fun set(name: String, value: String): Int = use { setNew(it, name, value, lib::mpv_set_property_string) } ?: -1
+
+    /**
+     * What the app uses that is newer than this mpv, with its values. The delay is the same for both
+     * subtitles here. Without a style, mpv draws a box when the color for it can be seen.
+     */
+    private val newer = ConcurrentHashMap(
+        mapOf(BORDER_STYLE to NO_BOX, BACK_COLOR to INVISIBLE, SECOND_DELAY to "0.000000"),
+    )
+
+    private fun setNew(mpv: Pointer, name: String, value: String, set: (Pointer, String, String) -> Int): Int {
+        if (!newer.containsKey(name) || hasBorderStyle) return set(mpv, name, value)
+        newer[name] = value
+        if (name == SECOND_DELAY) return 0
+        return set(mpv, BACK_COLOR, if (newer[BORDER_STYLE] == NO_BOX) INVISIBLE else newer.getValue(BACK_COLOR))
+    }
+
+    /** Both came with the same version. */
+    private val hasBorderStyle by lazy { lib.mpv_client_api_version() >= (2 shl 16) + 4 }
 
     fun getString(name: String): String? = use { mpv ->
+        if (newer.containsKey(name) && !hasBorderStyle) return newer[name]
         lib.mpv_get_property_string(mpv, name)?.let { text ->
             text.getString(0, "UTF-8").also { lib.mpv_free(text) }
         }
@@ -217,6 +237,11 @@ internal object Mpv {
     }
 
     private const val END_FILE_ERROR = 4
+    private const val BORDER_STYLE = "sub-border-style"
+    private const val BACK_COLOR = "sub-back-color"
+    private const val SECOND_DELAY = "secondary-sub-delay"
+    private const val NO_BOX = "outline-and-shadow"
+    private const val INVISIBLE = "#00000000"
 }
 
 /** Parameters end with an empty one, and must be kept until the call is done. */
