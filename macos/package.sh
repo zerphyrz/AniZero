@@ -37,7 +37,21 @@ step_app() {
     ./gradlew :app:createDistributable --stacktrace
     # The debug information is only for developers
     find "$app" -name '*.dylib' -exec strip -x {} \; 2>/dev/null || true
+    check
     sign
+}
+
+# Everything in the app has to run on macOS 14
+check() {
+    local file minimum
+    find "$app/Contents" -type f \( -name '*.dylib' -o -name '*.jnilib' -o -perm +111 \) | while read -r file; do
+        minimum=$(vtool -show-build "$file" 2>/dev/null | awk '/minos|^ *version/ {print $2; exit}')
+        echo "${minimum:-?} ${file#"$app/"}"
+    done | sort -rn | tee build/minimum.txt | head -5
+    if awk '$1 != "?" && $1 + 0 > 14 {found = 1} END {exit !found}' build/minimum.txt; then
+        echo "Not for macOS 14"
+        exit 1
+    fi
 }
 
 sign() {

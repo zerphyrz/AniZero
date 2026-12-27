@@ -20,7 +20,8 @@ concurrency:
 jobs:
   build:
     name: Build app
-    runs-on: macos-14
+    # The oldest one there is, the app itself also runs on macOS 14
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
